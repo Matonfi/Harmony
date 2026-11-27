@@ -3,7 +3,7 @@ import {gradeScale,category,badge,summary,result,validPercent} from './grading.j
 import {migrate,mergePlan,emptyState,validDate,normalize,comparable} from './migration.js';
 import {journal,attention,preferences} from './journal.js';
 import {journalForms} from './journal-forms.js';
-import {enter} from './auth.js';
+import {enter,paintAvatar} from './auth.js';
 import {connect} from './database.js';
 const session=await enter();
 let database=null, ready=false, cloudStatus='Загрузка…', lowOnly=false;
@@ -72,7 +72,7 @@ const LEGACY='lad-theory-personal-v1';
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageProblem=false;var el=document.getElementById('save-status');if(el)el.textContent='Сохранено в браузере';return true;}
     catch(e){storageProblem=true;var el=document.getElementById('save-status');if(el)el.textContent='Не сохранено · скачай копию';toast('Браузер не сохранил изменения. Скачай копию в настройках.');return false;}
   }
-  function queueSave(){if(session)cloudStatus='Сохраняется…';clearTimeout(saveTimer);var el=document.getElementById('save-status');if(el)el.textContent='Сохраняется…';saveTimer=setTimeout(persist,800);}
+  function queueSave(){if(session){cloudStatus='Сохраняется…';refreshProfileStatus();}clearTimeout(saveTimer);var el=document.getElementById('save-status');if(el)el.textContent='Сохраняется…';saveTimer=setTimeout(persist,800);}
   function flush(){if(saveTimer)persist();}
   function toast(message){var el=document.getElementById('toast');clearTimeout(toastTimer);el.textContent=message;el.classList.add('visible');toastTimer=setTimeout(function(){el.classList.remove('visible');},3400);}
   function activeSubjects(){return state.subjects.filter(s=>!s.archived).sort((a,b)=>(a.order??0)-(b.order??0));}
@@ -194,16 +194,27 @@ const LEGACY='lad-theory-personal-v1';
     }
     return head+body+'<div class="calendar-legend"><span>'+icon('calendar','sm')+'Цветные блоки — занятия</span><span>'+icon('tasks','sm')+'Пунктир — сроки ДЗ</span><span>'+icon('note','sm')+'Заметки связаны с датой</span></div></div>';
   }
+  let formChanged=false;
+  function allowDiscard(){
+    return !formChanged||confirm('В форме есть несохранённые изменения. Закрыть её?');
+  }
+  modalBody.addEventListener('input',e=>{if(e.target.closest('form'))formChanged=true;});
+  modalBody.addEventListener('change',e=>{if(e.target.closest('form'))formChanged=true;});
   function openModal(title,html,context){
-    flush();if(!modal.open)modalReturnFocus=document.activeElement;
+    flush();
+    formChanged=false;
+    modal.dataset.size=context?.size||(html.includes('<form')?'standard':'compact');
+    modalBody.scrollTop=0;
+    if(!modal.open)modalReturnFocus=document.activeElement;
     document.getElementById('modal-title').textContent=title;modalBody.innerHTML=html;modalContext=context||null;
     if(!modal.open)modal.showModal();
-    var focus=modalBody.querySelector('[autofocus],input:not([type=radio]):not([type=checkbox]),textarea,select,button');
-    if(focus)setTimeout(function(){focus.focus();},30);
+    const focus=modalBody.querySelector('[autofocus]')||modal.querySelector('.modal-header button');
+    focus.focus({preventScroll:true});
   }
-  function closeModal(){if(modal.open)modal.close();modalContext=null;}
+  function closeModal(){if(modal.open)modal.close();modalContext=null;formChanged=false;}
   modal.addEventListener('close',function(){if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();});
-  modal.addEventListener('click',function(e){if(e.target===modal){var r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeModal();}});
+  modal.addEventListener('cancel',e=>{e.preventDefault();if(allowDiscard())closeModal();});
+  modal.addEventListener('click',function(e){if(e.target===modal){var r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(allowDiscard())closeModal();}}});
   function field(label,inner,hint){return '<label class="field"><span class="field-label">'+label+'</span>'+inner+(hint?'<span class="field-hint">'+hint+'</span>':'')+'</label>';}
   function input(name,value,placeholder,required,type){return '<input name="'+name+'" type="'+(type||'text')+'" value="'+esc(value??'')+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+(required?' required':'')+(!type||type==='text'?' maxlength="2000"':'')+(type==='date'?' min="1900-01-01" max="2199-12-31"':'')+'>';}
   function selectSubject(name,selected,free){return '<select name="'+name+'"'+(!free?' required':'')+'>'+subjectOptions(selected,free)+'</select>';}
@@ -246,9 +257,85 @@ const LEGACY='lad-theory-personal-v1';
   function showGradeScale(){
     openModal('Шкала оценок','<table class="grade-table"><tr><th>От, %</th><th>Буква</th><th>Оценка</th><th>GPA</th></tr>'+gradeScale.map(g=>'<tr><td>'+g.min+'</td><td>'+g.letter.replace('-','−')+'</td><td>'+g.mark+'</td><td>'+score(g.gpa)+'</td></tr>').join('')+'</table>');
   }
-  function showSettings(){
-    openModal('Моё пространство','<p>'+esc(session?session.user.displayName+' · '+cloudStatus:'Локальный кабинет · данные в этом браузере')+'</p><div class="button-row">'+btn('Скачать JSON','export')+btn('Импорт JSON','import')+'</div><p>'+btn('Перенести локальные записи','legacy')+'</p>'+(session?btn('Повторить сохранение','retry')+btn('Выйти','logout'):btn('Открыть вход Google','switch')+btn('Добавить учебный пример','reset-demo'))+textBtn('Шкала оценок','grade-scale'));
+  function profileRow(symbol,title,description,action,attributes=''){
+    const content=icon(symbol)+'<span><strong>'+title+'</strong><small>'+description+'</small></span>';
+    return action?'<button type="button" class="profile-row" data-action="'+action+'" '+attributes+'>'+content+
+      '<span class="row-chevron" aria-hidden="true">›</span></button>':'<div class="profile-row">'+content+'</div>';
   }
+  function canMigrate(){
+    try{
+      return [STORAGE_KEY,LEGACY].some(key=>{
+        const raw=localStorage.getItem(key);
+        if(!raw)return false;
+        const local=migrate(JSON.parse(raw));
+        return Object.entries(local).some(([key,value])=>key!=='version'&&value.length>0);
+      });
+    }catch{return false;}
+  }
+  function settingToggle(id,title,description,checked){
+    return '<label class="setting-toggle"><span><strong>'+title+'</strong><small>'+description+'</small></span>'+
+      '<input id="'+id+'" type="checkbox" role="switch" '+(checked?'checked':'')+'></label>';
+  }
+  function refreshProfileStatus(){
+    const label=document.getElementById('profile-sync');
+    if(!label)return;
+    label.textContent=session?cloudStatus:'Записи в этом браузере';
+    label.dataset.tone=cloudStatus==='Сохранено в облаке'?'online':'neutral';
+    const retry=modalBody.querySelector('[data-action="retry"]');
+    if(retry)retry.hidden=!cloudStatus.startsWith('Ошибка сохранения');
+  }
+  function showSettings(){
+    const migration=session&&canMigrate();
+    openModal('Настройки','<div class="profile-summary"><span class="avatar settings-avatar" aria-hidden="true"></span>'+
+      '<div><h3 id="settings-name"></h3><p id="settings-email"></p><span class="sync-pill" id="profile-sync" role="status"></span></div></div>'+
+      '<section class="settings-group"><h3>Аккаунт и устройство</h3>'+
+      (session?
+        settingToggle('settings-remember','Оставаться в системе',session.remember?'Постоянная сессия Google':'Сессия Google в этой вкладке',session.remember)+
+        settingToggle('settings-offline','Офлайн-сохранение',database?.persistent?'Кэш и черновики на этом устройстве':session.trusted?'Хранилище устройства недоступно':'Данные хранятся в памяти вкладки',session.trusted)+
+        profileRow('device','Очистить облачный кэш','Удалить копии и черновик на этом устройстве','clear-cache'):
+        profileRow('lock','Перейти ко входу','Открыть экран входа в облачный кабинет','switch'))+'</section>'+
+      '<section class="settings-group"><h3>Данные и резервные копии</h3>'+
+      profileRow('download','Скачать резервную копию','Экспорт записей в JSON','export')+
+      profileRow('upload','Восстановить данные','Объединение с записями из файла JSON','import')+
+      (session?profileRow('device','Перенести локальные записи',migration?'Объединение с облачным кабинетом':'На этом адресе подходящих записей нет',migration?'legacy':null)+
+        profileRow('check','Повторить сохранение','Отправить изменения в облако','retry','hidden'):
+        profileRow('spark','Добавить учебный пример','Заполнить локальный кабинет демонстрационными записями','reset-demo'))+
+      '</section><section class="settings-group"><h3>Учебные настройки</h3>'+
+      profileRow('grade','Шкала оценок','Проценты, буквы и GPA','grade-scale')+
+      profileRow('calendar','Период журнала','Настройка диапазона дат','journal-range')+'</section>'+
+      (session?'<section class="settings-group settings-exit">'+profileRow('logout','Выйти из аккаунта','Завершить сессию Google','logout')+'</section>':''),
+      {size:'wide'});
+    const user=session?.user;
+    const google=user?.providerData?.find(item=>item.providerId==='google.com');
+    document.getElementById('settings-name').textContent=user?.displayName||google?.displayName||(session?'Личный аккаунт':'Локальный кабинет');
+    document.getElementById('settings-email').textContent=session?['Вход через Google',user.email||google?.email].filter(Boolean).join(' · '):'Записи доступны на этом устройстве';
+    paintAvatar(modalBody.querySelector('.settings-avatar'),user);
+    refreshProfileStatus();
+  }
+  function allowSessionChange(message){
+    flush();
+    return !database?.dirty||confirm(message+' Есть несинхронизированные изменения. Сначала скачайте резервную копию или явно продолжите.');
+  }
+  modalBody.addEventListener('change',async event=>{
+    const input=event.target;
+    if(!session||!['settings-remember','settings-offline'].includes(input.id))return;
+    const remember=input.id==='settings-remember';
+    input.disabled=true;
+    try{
+      if(remember){
+        await session.setRemember(input.checked);
+        input.closest('label').querySelector('small').textContent=input.checked?'Постоянная сессия Google':'Сессия Google в этой вкладке';
+      }else{
+        flush();
+        if(database?.dirty){input.checked=session.trusted;toast('Дождитесь синхронизации или скачайте резервную копию.');return;}
+        session.setOffline(input.checked);
+        location.reload();
+      }
+    }catch{
+      input.checked=remember?session.remember:session.trusted;
+      toast('Устройство не сохранило настройку.');
+    }finally{input.disabled=false;}
+  });
   function previewImport(raw,source=null){
     migrationSource=source;
     const data=migrate(raw);
@@ -357,7 +444,7 @@ const LEGACY='lad-theory-personal-v1';
   async function handleClick(event){
     var b=event.target.closest('button[data-action]');if(!b)return;
     var a=b.dataset.action,id=b.dataset.id,sid=b.dataset.subject,date=b.dataset.date;
-    if(a==='close-modal'){closeModal();return;}
+    if(a==='close-modal'){if(allowDiscard())closeModal();return;}
     if(a==='navigate'){closeModal();navigate(b.dataset.view);return;}
     if(a==='open-subject'){closeModal();openSubject(id);return;}
     if(a==='open-note'){closeModal();openNote(id);return;}
@@ -391,7 +478,28 @@ const LEGACY='lad-theory-personal-v1';
       importCandidate=null;migrationSource=null;closeModal();render();toast('Объединение завершено');}catch(e){toast(e.message);}finally{b.disabled=false;}return;}
     if(a==='retry'){database?.retry();return;}
     if(a==='switch'){flush();location.reload();return;}
-    if(a==='logout'){flush();if(database?.dirty&&!confirm('Есть несинхронизированные изменения. Выйти?'))return;try{await session.logout();database?.close();document.body.classList.add('locked');}catch(e){toast('Ошибка выхода: '+e.code);}return;}
+    if(a==='logout'){
+      if(!allowSessionChange('Выйти из аккаунта?'))return;
+      try{await session.logout();}catch{toast('Не удалось выйти. Попробуйте ещё раз.');}
+      return;
+    }
+    if(a==='clear-cache'){
+      flush();
+      if(database?.dirty){toast('Есть несинхронизированные изменения. Дождитесь сохранения или скачайте копию.');return;}
+      if(!confirm('Удалить облачный кэш и черновик на этом устройстве? Записи в облаке и локальный кабинет сохранятся.'))return;
+      b.disabled=true;
+      try{
+        const key='lad-draft-'+session.user.uid;
+        await database.clearCache();
+        session.setOffline(false);
+        localStorage.removeItem(key);
+        location.reload();
+      }catch{
+        showConfirm('Кэш не очищен','Закройте остальные вкладки «Лада», перезагрузите страницу и повторите очистку.','reload-cabinet');
+      }
+      return;
+    }
+    if(a==='reload-cabinet'){location.reload();return;}
     if(a==='task-filter'){ui.taskFilter=b.dataset.filter;render();return;}
     if(a==='note-filter'){flush();ui.noteFilter=b.dataset.filter;render();return;}
     if(a==='note-back'){flush();ui.noteId=null;render();return;}
@@ -399,6 +507,7 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='insert-markup'){insertMarkup(b.dataset.format);return;}
     if(a==='pin-note'){var n=state.notes.find(function(x){return x.id===id;});if(n){n.pinned=!n.pinned;persist();render();toast(n.pinned?'Заметка закреплена':'Заметка откреплена');}return;}
     if(a==='note-to-task'){var n=state.notes.find(function(x){return x.id===id;});if(n)showTaskForm(null,n.subjectId,null,{noteId:n.id,title:n.title,details:'Из заметки «'+n.title+'»:\n\n'+n.body.slice(0,1000)});return;}
+    if(a.startsWith('delete-')&&!allowDiscard())return;
     if(a==='delete-note'){showConfirm('Удалить заметку?','Запись будет удалена из заметок, предмета и календаря.','confirm-delete-note',id);return;}
     if(a==='confirm-delete-note'){flush();state.notes=state.notes.filter(function(n){return n.id!==id;});state.tasks.forEach(t=>{if(t.noteId===id)t.noteId=null;});ui.noteId=null;persist();closeModal();render();toast('Заметка удалена');return;}
     if(a==='delete-task'){showConfirm('Удалить задание?','Задание исчезнет из предмета и календаря.','confirm-delete-task',id);return;}
@@ -444,7 +553,7 @@ const LEGACY='lad-theory-personal-v1';
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
   async function startCabinet(){
   if(session){
-    const updateStatus=text=>{cloudStatus=text;
+    const updateStatus=text=>{cloudStatus=text;refreshProfileStatus();
       if(draftKey&&text==='Сохранено в облаке'&&!saveTimer&&database&&!database.dirty){try{const raw=localStorage.getItem(draftKey);if(raw){const draft=JSON.parse(raw);const n=state.notes.find(n=>n.id===draft.id);if(n&&comparable(n)===comparable(draft))localStorage.removeItem(draftKey);}}catch{}}
       document.querySelector('.local-note div').textContent=text;document.querySelector('.demo-tag').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
     try{database=await connect(session,state,()=>{if(!ready)return;
@@ -458,9 +567,22 @@ const LEGACY='lad-theory-personal-v1';
       }
       const list=document.getElementById('note-list-items');if(list)list.innerHTML=noteListMarkup();
       renderNav();},updateStatus);}
-    catch(e){document.querySelector('#entry [role=status]').textContent='Ошибка доступа к Firestore: '+e.message;document.querySelector('#local-entry').onclick=()=>location.reload();document.querySelector('#local-entry').textContent='Вернуться ко входу';return;}
+    catch{
+      document.querySelector('#entry-status').textContent='Не удалось открыть данные кабинета. Проверьте подключение и попробуйте снова.';
+      document.querySelector('#entry-actions').hidden=false;
+      document.querySelector('#cloud-entry-options').hidden=true;
+      const retry=document.querySelector('#local-entry');
+      retry.textContent='Повторить подключение';
+      const local=retry.cloneNode(false);
+      local.removeAttribute('id');
+      local.textContent='Открыть локальный кабинет';
+      local.onclick=()=>{sessionStorage.setItem('lad-open-local','yes');location.reload();};
+      retry.after(local);
+      retry.onclick=()=>location.reload();
+      return;
+    }
     document.querySelector('.profile-text b').textContent=session.user.displayName||'Мой профиль';
-    if(session.user.photoURL?.startsWith('https://')){const img=new Image();img.alt='';img.src=session.user.photoURL;document.querySelector('.profile .avatar').replaceWith(img);}
+    document.querySelectorAll('.profile .avatar,.top-avatar').forEach(target=>paintAvatar(target,session.user));
   }
   if(session)restoreDraft();
   ready=true;document.body.classList.remove('locked');document.querySelector('#entry').hidden=true;

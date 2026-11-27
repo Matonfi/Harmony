@@ -84,13 +84,20 @@ export async function connect(session,state,onChange,status){
          replace(base[g],id,row);replace(state[g],id,row&&dirty?{...row,...dirty}:row);changed=true;
        }
        if(!snap.metadata.fromCache||persistent)ok();
+       else if(!navigator.onLine)no(new Error('Cloud data unavailable offline'));
        if(changed)onChange();report();
      }catch(e){status('Ошибка структуры облачных данных');no(e);}
    },err=>{status('Доступ к данным недоступен: '+err.code);no(err);}));
  })));
  }catch(e){close();throw e;}
  window.addEventListener('online',report);window.addEventListener('offline',report);
- return {save,close,retry(){errors.clear();save();},get dirty(){return pending.size>0||errors.size>0;},
+ return {save,close,persistent,
+ async clearCache() {
+   close();
+   await f.terminate(db);
+   await f.clearIndexedDbPersistence(db);
+ },
+ retry(){errors.clear();save();},get dirty(){return pending.size>0||errors.size>0;},
  async importRows(items){
    if(pending.size||errors.size)throw Error('Сначала завершите синхронизацию');
    for(let i=0;i<items.length;i+=100){
