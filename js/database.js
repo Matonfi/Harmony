@@ -1,0 +1,111 @@
+import {sdk} from './auth.js';
+import {groups,normalize,emptyState,comparable} from './migration.js';
+export async function connect(session,state,onChange,status){
+ const f=await sdk('firestore');
+ let persistent=session.trusted;
+ if(persistent){try{const name='lad-idb-check';await new Promise((ok,no)=>{const r=indexedDB.open(name);r.onerror=()=>no(r.error);r.onsuccess=()=>{r.result.close();indexedDB.deleteDatabase(name);ok();};});}catch{persistent=false;}}
+ const cache=persistent?f.persistentLocalCache({tabManager:f.persistentMultipleTabManager()}):f.memoryLocalCache();
+ const db=f.initializeFirestore(session.app,{localCache:cache});
+ const base=emptyState(),pending=new Set(),errors=new Map(),acknowledged=new Map(),unsub=[],cached=new Set(groups);
+ const ref=(g,id)=>f.doc(db,'users',session.user.uid,g,id);
+ const col=g=>f.collection(db,'users',session.user.uid,g);
+ let closed=false;
+ function report(){if(!closed)status(errors.size?'Ошибка сохранения — повторить':!navigator.onLine?'Офлайн':pending.size?'Изменения ожидают синхронизации':cached.size?'Ожидается соединение':'Сохранено в облаке');}
+ function decode(group,snap){
+   const row={...snap.data({serverTimestamps:'estimate'}),id:snap.id};
+   for(const k of ['createdAt','updatedAt'])if(row[k]?.toDate)row[k]=row[k].toDate().toISOString();
+   return normalize(group,row);
+ }
+ function replace(rows,id,row){const i=rows.findIndex(r=>r.id===id);if(i>=0){if(row)rows.splice(i,1,structuredClone(row));else rows.splice(i,1);}else if(row)rows.push(structuredClone(row));}
+ function payload(row){const {id,createdAt,updatedAt,...data}=row;return data;}
+ function save(){
+   if(closed||pending.size||errors.size)return;
+   const changes=[];
+   for(const group of groups){
+     const rows=state[group].map((row,index)=>normalize(group,row,index));
+     const originals=new Map(base[group].map(row=>[row.id,row]));
+     for(const row of rows){
+       const prior=originals.get(row.id);originals.delete(row.id);
+       if(!prior||comparable(prior)!==comparable(row))changes.push({group,id:row.id,prior,row});
+     }
+     for(const [id,prior] of originals)changes.push({group,id,prior,row:null});
+   }
+   if(!changes.length)return;
+   const batch=f.writeBatch(db),part=changes.slice(0,400);
+   for(const {group,id,prior,row} of part){
+     const target=ref(group,id);
+     if(!row)batch.delete(target);
+     else if(!prior)batch.set(target,{...payload(row),createdAt:f.serverTimestamp(),updatedAt:f.serverTimestamp()});
+     else{
+       const fields=Object.fromEntries(Object.entries(payload(row)).filter(([k,v])=>prior[k]!==v));
+       batch.update(target,{...fields,updatedAt:f.serverTimestamp()});
+     }
+     pending.add(group+'/'+id);replace(base[group],id,row);
+   }
+   report();
+   batch.commit().then(()=>{
+     for(const {group,id,row} of part){
+       const key=group+'/'+id;
+       if(!acknowledged.has(key))continue;
+       const remote=acknowledged.get(key),local=state[group].find(r=>r.id===id);
+       acknowledged.delete(key);
+       const edits=row&&local?Object.fromEntries(Object.entries(local).filter(([k,v])=>row[k]!==v)):{};
+       replace(base[group],id,remote);
+       if(local&&remote)replace(state[group],id,{...remote,...edits});
+     }
+     pending.clear();
+     if(!closed)save();
+     report();
+   },err=>{
+     for(const {group,id,prior} of part){replace(base[group],id,prior);errors.set(group+'/'+id,err);acknowledged.delete(group+'/'+id);}
+     pending.clear();report();
+   });
+ }
+ function close(){closed=true;unsub.forEach(fn=>fn());window.removeEventListener('online',report);window.removeEventListener('offline',report);}
+ try{
+ await Promise.all(groups.map(g=>new Promise((ok,no)=>{
+   unsub.push(f.onSnapshot(g==='settings'?ref(g,'preferences'):col(g),{includeMetadataChanges:true},snap=>{
+     if(closed)return;
+     try{
+       if(snap.metadata.fromCache)cached.add(g);else cached.delete(g);
+       let changed=false;
+       const changes=g==='settings'?[{doc:snap,type:snap.exists()?'modified':'removed'}]:snap.docChanges({includeMetadataChanges:true});
+       for(const change of changes){
+         const id=change.doc.id,key=g+'/'+id;
+         const prior=base[g].find(r=>r.id===id),local=state[g].find(r=>r.id===id);
+         if(errors.has(key)||change.doc.metadata.hasPendingWrites)continue;
+         if(pending.has(key)){
+           if(!snap.metadata.fromCache)acknowledged.set(key,change.type==='removed'?null:decode(g,change.doc));
+           continue;
+         }
+         // Keep edits made during the debounce interval; accept unrelated remote fields.
+         const dirty=local&&prior?Object.fromEntries(Object.entries(local).filter(([k,v])=>v!==prior[k])):null;
+         const row=change.type==='removed'?null:decode(g,change.doc);
+         replace(base[g],id,row);replace(state[g],id,row&&dirty?{...row,...dirty}:row);changed=true;
+       }
+       if(!snap.metadata.fromCache||persistent)ok();
+       if(changed)onChange();report();
+     }catch(e){status('Ошибка структуры облачных данных');no(e);}
+   },err=>{status('Доступ к данным недоступен: '+err.code);no(err);}));
+ })));
+ }catch(e){close();throw e;}
+ window.addEventListener('online',report);window.addEventListener('offline',report);
+ return {save,close,retry(){errors.clear();save();},get dirty(){return pending.size>0||errors.size>0;},
+ async importRows(items){
+   if(pending.size||errors.size)throw Error('Сначала завершите синхронизацию');
+   for(let i=0;i<items.length;i+=100){
+     const part=items.slice(i,i+100);
+     await f.runTransaction(db,async tx=>{
+       const snaps=await Promise.all(part.map(x=>tx.get(ref(x.group,x.row.id))));
+       part.forEach(({group,row},j)=>{
+         if(snaps[j].exists()){if(comparable(decode(group,snaps[j]))!==comparable(row))throw Error('Конфликт '+group+'/'+row.id);return;}
+         tx.set(ref(group,row.id),{...payload(row),createdAt:f.serverTimestamp(),updatedAt:f.serverTimestamp()});
+       });
+     });
+     await Promise.all(part.map(async({group,row})=>{
+       const snap=await f.getDocFromServer(ref(group,row.id));
+       if(!snap.exists()||comparable(decode(group,snap))!==comparable(row))throw Error('Проверка импорта не завершена');
+     }));
+   }
+ }};
+}

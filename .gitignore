@@ -1,0 +1,21 @@
+# The main branch is the GitHub Pages web root.
+# Include only reviewed browser assets. Local deployment and test files stay local.
+/*
+!/.gitignore
+!/.nojekyll
+!/index.html
+!/css/
+/css/*
+!/css/main.css
+!/css/journal.css
+!/js/
+/js/*
+!/js/app.js
+!/js/auth.js
+!/js/calendar.js
+!/js/database.js
+!/js/firebase-config.js
+!/js/grading.js
+!/js/journal.js
+!/js/journal-forms.js
+!/js/migration.js
