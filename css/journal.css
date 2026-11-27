@@ -121,3 +121,56 @@ button.profile-row:hover,.setting-toggle:hover { background: var(--bg); }
 @media (prefers-reduced-motion:reduce) {
   .setting-toggle input::before { transition: none; }
 }
+
+/* Daily agenda and calendar */
+.storage-indicator { display: grid; gap: 2px; min-width: 0; padding: 4px 10px; color: var(--purple-dark); background: var(--lavender); border-radius: 8px; line-height: 1.25; font-size: .75rem; }
+.storage-indicator small { color: var(--text-secondary); font-size: .72rem; }
+#sidebar-storage-status { display: block; margin-top: 4px; }
+.diagnostics dl { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 12px 0; }
+.diagnostics dd { margin: 0; overflow-wrap: anywhere; }
+.diagnostics dt,.diagnostics p { color: var(--text-secondary); }
+.agenda-navigation { margin: 0 0 var(--space-6); }
+.agenda-navigation .button-row { flex-wrap: wrap; margin-bottom: var(--space-3); }
+.agenda-days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: var(--space-2); }
+.agenda-days button { min-width: 0; min-height: 52px; padding: 6px 2px; background: var(--paper); border: 1px solid var(--line); border-radius: 11px; color: var(--muted); }
+.agenda-days button strong { display: block; color: var(--ink); }
+.agenda-days button[aria-pressed=true] { color: var(--purple-dark); background: var(--lavender); border-color: var(--purple); }
+.agenda-timeline > p { margin-block: var(--space-2); }
+.agenda-lesson { display: grid; grid-template-columns: 50px minmax(0,1fr); gap: var(--space-3); padding-block: var(--space-4); border-bottom: 1px solid var(--line); }
+.agenda-lesson:last-child { border-bottom: 0; }
+.agenda-lesson time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.agenda-lesson time small,.agenda-lesson summary small { display: block; color: var(--text-secondary); font-weight: 400; }
+.agenda-lesson details { padding-inline-start: var(--space-3); border-inline-start: 3px solid var(--subject-color,var(--purple)); }
+.agenda-lesson summary { cursor: pointer; min-height: 44px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; }
+.agenda-lesson summary::after { content: '+'; color: var(--purple-dark); }
+.agenda-lesson details[open] summary::after { content: '−'; }
+.agenda-lesson details > :is(h4,p,.button-row) { margin-block: var(--space-3); }
+.agenda-lesson .button-row { flex-wrap: wrap; gap: var(--space-2); }
+.day-status { display: inline-block; width: fit-content; padding: 3px 7px; border-radius: 6px; background: var(--lavender); color: var(--purple-dark); font-size: .76rem; overflow-wrap: anywhere; }
+.month-cell .day-status { max-width: 100%; padding: 2px 3px; font-size: .68rem; line-height: 1.15; }
+.calendar-sections { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: var(--space-5); }
+.schedule-template { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,260px),1fr)); gap: var(--space-4); }
+.schedule-rule { width: 100%; display: grid; grid-template-columns: minmax(74px,auto) minmax(0,1fr); gap: 5px 10px; padding: 10px 12px; margin-block: 8px; min-height: 44px; text-align: start; background: var(--bg); color: var(--ink); border: 0; border-inline-start: 3px solid var(--subject-color,var(--purple)); border-radius: 8px; overflow-wrap: anywhere; }
+.schedule-rule:hover { background: var(--lavender); }
+.schedule-rule small { grid-column: 2; color: var(--text-secondary); }
+.schedule-rule time { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.attendance-totals { display: grid; grid-template-columns: repeat(auto-fit,minmax(104px,1fr)); gap: var(--space-2); margin-bottom: var(--space-3); }
+.attendance-totals > div { padding: var(--space-3); }
+.attendance-totals strong { display: block; font-size: 1.4rem; }
+.attendance-totals small { color: var(--text-secondary); }
+@media (max-width:680px) {
+  .storage-indicator { font-size: .68rem; padding: 4px 6px; }
+  .storage-indicator small { font-size: .63rem; }
+  .agenda-days { gap: 4px; }
+  .agenda-navigation .button-row { gap: 4px; }
+  .agenda-navigation .button.compact { flex: 1 1 auto; padding-inline: 6px; font-size: .78rem; }
+  .calendar-sections .tab { flex: 1 1 auto; min-height: 44px; padding-inline: 6px; }
+  body:not(.locked) .main { padding-bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .mobile-add[data-action=create] { display: grid; place-items: center; width: 54px; height: 54px; padding: 0; right: calc(16px + env(safe-area-inset-right)); bottom: calc(74px + env(safe-area-inset-bottom)); border-radius: 16px; background: var(--purple-dark); box-shadow: 0 8px 20px #392a6d4d; z-index: 42; }
+  .mobile-add .icon { width: 25px; height: 25px; }
+  body:is(.locked,.editing-note):has(.mobile-add) .mobile-add,body:has(#modal[open]) .mobile-add,body:has(:is(input,textarea,select):focus) .mobile-add { display: none; }
+  #modal[data-size=sheet] { align-self: end; margin: auto 0 0; width: 100%; max-width: none; border-radius: 20px 20px 0 0; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .agenda-days button,.schedule-rule,.mobile-add { transition: background-color var(--ease-time),box-shadow var(--ease-time); }
+}

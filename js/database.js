@@ -5,12 +5,24 @@ export async function connect(session,state,onChange,status){
  let persistent=session.trusted;
  if(persistent){try{const name='lad-idb-check';await new Promise((ok,no)=>{const r=indexedDB.open(name);r.onerror=()=>no(r.error);r.onsuccess=()=>{r.result.close();indexedDB.deleteDatabase(name);ok();};});}catch{persistent=false;}}
  const cache=persistent?f.persistentLocalCache({tabManager:f.persistentMultipleTabManager()}):f.memoryLocalCache();
- const db=f.initializeFirestore(session.app,{localCache:cache});
+ const db=f.initializeFirestore(session.app,{localCache:cache},'(default)');
  const base=emptyState(),pending=new Set(),errors=new Map(),acknowledged=new Map(),unsub=[],cached=new Set(groups);
  const ref=(g,id)=>f.doc(db,'users',session.user.uid,g,id);
  const col=g=>f.collection(db,'users',session.user.uid,g);
- let closed=false;
- function report(){if(!closed)status(errors.size?'Ошибка сохранения — повторить':!navigator.onLine?'Офлайн':pending.size?'Изменения ожидают синхронизации':cached.size?'Ожидается соединение':'Сохранено в облаке');}
+ const serverPending=new Set(),unavailable=new Set();
+ let closed=false,lastSaved=null,validationError=false,imports=0;
+ const diagnostics=()=>({lastSaved,pending:pending.size>0||serverPending.size>0||imports>0,
+   failed:errors.size>0||validationError,
+   error:validationError?'Проверьте заполнение полей.':Array.from(errors.values()).some(error=>error.code==='permission-denied')?
+     'Сервер отклонил запись. Скачайте копию, если ошибка повторяется.':errors.size?'Не удалось отправить изменения. Проверьте подключение.':''});
+ function report(){
+   if(closed)return;
+   const info=diagnostics();
+   const message=info.failed?'Ошибка сохранения — повторить':!navigator.onLine?'Офлайн':
+     info.pending?'Изменения ожидают синхронизации':cached.size?'Подключение…':
+     lastSaved?'Сохранено в облаке':'Подключено к облаку';
+   status(message,info);
+ }
  function decode(group,snap){
    const row={...snap.data({serverTimestamps:'estimate'}),id:snap.id};
    for(const k of ['createdAt','updatedAt'])if(row[k]?.toDate)row[k]=row[k].toDate().toISOString();
@@ -19,18 +31,27 @@ export async function connect(session,state,onChange,status){
  function replace(rows,id,row){const i=rows.findIndex(r=>r.id===id);if(i>=0){if(row)rows.splice(i,1,structuredClone(row));else rows.splice(i,1);}else if(row)rows.push(structuredClone(row));}
  function payload(row){const {id,createdAt,updatedAt,...data}=row;return data;}
  function save(){
+   try{saveChanges();}
+   catch(error){
+     validationError=true;
+     report();
+   }
+ }
+ function saveChanges(){
    if(closed||pending.size||errors.size)return;
+   validationError=false;
    const changes=[];
    for(const group of groups){
      const rows=state[group].map((row,index)=>normalize(group,row,index));
      const originals=new Map(base[group].map(row=>[row.id,row]));
+     if(unavailable.has(group)&&rows.length)throw Error('Для сохранения исключений нужны новые правила.');
      for(const row of rows){
        const prior=originals.get(row.id);originals.delete(row.id);
        if(!prior||comparable(prior)!==comparable(row))changes.push({group,id:row.id,prior,row});
      }
      for(const [id,prior] of originals)changes.push({group,id,prior,row:null});
    }
-   if(!changes.length)return;
+   if(!changes.length){report();return;}
    const batch=f.writeBatch(db),part=changes.slice(0,400);
    for(const {group,id,prior,row} of part){
      const target=ref(group,id);
@@ -42,7 +63,7 @@ export async function connect(session,state,onChange,status){
      }
      pending.add(group+'/'+id);replace(base[group],id,row);
    }
-   report();
+   status(navigator.onLine?'Сохранение…':'Офлайн',diagnostics());
    batch.commit().then(()=>{
      for(const {group,id,row} of part){
        const key=group+'/'+id;
@@ -54,6 +75,7 @@ export async function connect(session,state,onChange,status){
        if(local&&remote)replace(state[group],id,{...remote,...edits});
      }
      pending.clear();
+     lastSaved=new Date();
      if(!closed)save();
      report();
    },err=>{
@@ -67,6 +89,7 @@ export async function connect(session,state,onChange,status){
    unsub.push(f.onSnapshot(g==='settings'?ref(g,'preferences'):col(g),{includeMetadataChanges:true},snap=>{
      if(closed)return;
      try{
+       if(snap.metadata.hasPendingWrites)serverPending.add(g);else serverPending.delete(g);
        if(snap.metadata.fromCache)cached.add(g);else cached.delete(g);
        let changed=false;
        const changes=g==='settings'?[{doc:snap,type:snap.exists()?'modified':'removed'}]:snap.docChanges({includeMetadataChanges:true});
@@ -87,19 +110,27 @@ export async function connect(session,state,onChange,status){
        else if(!navigator.onLine)no(new Error('Cloud data unavailable offline'));
        if(changed)onChange();report();
      }catch(e){status('Ошибка структуры облачных данных');no(e);}
-   },err=>{status('Доступ к данным недоступен: '+err.code);no(err);}));
+   },err=>{
+     if(['dayOverrides','lessonOverrides'].includes(g)&&err.code==='permission-denied'){
+       unavailable.add(g);cached.delete(g);ok();report();return;
+     }
+     no(err);
+   }));
  })));
  }catch(e){close();throw e;}
  window.addEventListener('online',report);window.addEventListener('offline',report);
- return {save,close,persistent,
+ return {save,close,persistent,get exceptionsReady(){return unavailable.size===0;},
  async clearCache() {
    close();
    await f.terminate(db);
    await f.clearIndexedDbPersistence(db);
  },
- retry(){errors.clear();save();},get dirty(){return pending.size>0||errors.size>0;},
+ retry(){errors.clear();save();},get dirty(){const info=diagnostics();return info.pending||info.failed;},
  async importRows(items){
-   if(pending.size||errors.size)throw Error('Сначала завершите синхронизацию');
+   if(items.some(item=>unavailable.has(item.group)))throw Error('Для импорта исключений нужны новые правила.');
+   if(diagnostics().pending||diagnostics().failed)throw Error('Сначала завершите синхронизацию');
+   imports++;report();
+   try{
    for(let i=0;i<items.length;i+=100){
      const part=items.slice(i,i+100);
      await f.runTransaction(db,async tx=>{
@@ -113,6 +144,8 @@ export async function connect(session,state,onChange,status){
        const snap=await f.getDocFromServer(ref(group,row.id));
        if(!snap.exists()||comparable(decode(group,snap))!==comparable(row))throw Error('Проверка импорта не завершена');
      }));
+     lastSaved=new Date();
    }
+   }finally{imports--;report();}
  }};
 }

@@ -1,5 +1,5 @@
 
-import {gradeScale} from './grading.js';
+import {gradeScale,monthRange} from './grading.js';
 
 
 
@@ -33,51 +33,98 @@ import {gradeScale} from './grading.js';
     return date;
   }
 
-  function eventsOn(state, key) {
-    var date = localDate(key);
-    if (Number.isNaN(date.getTime())) return [];
-    var normalizedKey = dateKey(date);
-    var weekday = ((date.getDay() + 6) % 7) + 1;
-    var subjects = Array.isArray(state.subjects) ? state.subjects : [];
-    var schedule = Array.isArray(state.schedule) ? state.schedule : [];
-    var events = Array.isArray(state.events) ? state.events : [];
-    var repeated = schedule.filter(function (item) {
-      const course=subjects.find(s=>s.id===item.subjectId);
-      return Number(item.weekday) === weekday && !course?.archived && [item,course].every(r=>(!r?.startDate||r.startDate<=normalizedKey)&&(!r?.endDate||r.endDate>=normalizedKey));
-    }).map(function (item) {
-      var subject = subjects.find(function (entry) { return entry.id === item.subjectId; });
-      return {
-        id: item.id,
-        subjectId: item.subjectId || null,
-        title: subject ? subject.name : 'Занятие',
-        date: normalizedKey,
-        start: item.start || '',
-        end: item.end || '',
-        room: item.room || (subject && subject.room) || '',
-        recurring: true,
-        kind: 'lesson'
-      };
-    });
-    var individual = events.filter(function (item) {
-      return item.date === normalizedKey;
-    }).map(function (item) {
-      return {
-        id: item.id,
-        subjectId: item.subjectId || null,
-        title: item.title || 'Событие',
-        date: normalizedKey,
-        start: item.start || '',
-        end: item.end || '',
-        room: item.room || '',
-        recurring: false,
-        comment:item.comment||'',
-        kind: item.kind || 'event'
-      };
-    });
-    return repeated.concat(individual).sort(function (a, b) {
-      return a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title, 'ru');
+export const dayLabels={study:'Учебный день',rest:'Выходной',holiday:'Праздник',sick:'Болел',absent:'Неявка'};
+export const attendanceLabels={unmarked:'Не отмечено',present:'Присутствовал',sick:'Болел',absent:'Неявка',cancelled:'Отменено'};
+export const occurrenceId=(rule,date)=>rule+'_'+date;
+export const weekdayFor=date=>(localDate(date).getDay()+6)%7+1;
+export const shiftDate=(date,days)=>dateKey(addDays(date,days));
+export const dayOverride=(state,date)=>state.dayOverrides?.find(row=>row.date===date);
+const fits=(row,date)=>(!row?.startDate||row.startDate<=date)&&(!row?.endDate||date<=row.endDate);
+
+function eventsOn(state,date,{includeCancelled=false}={}){
+  if(!dateKey(date))return [];
+  const subjects=new Map(state.subjects.map(row=>[row.id,row]));
+  const overrides=new Map((state.lessonOverrides||[]).map(row=>[row.id,row]));
+  const result=[];
+  function add(rule,originalDate,recurring){
+    const occurrence=occurrenceId(rule.id,originalDate);
+    const override=overrides.get(occurrence);
+    const destination=override?.newDate||originalDate;
+    if(destination!==date)return;
+    const subject=subjects.get(rule.subjectId);
+    const day=dayOverride(state,date)?.status;
+    const cancelled=override?.status==='cancelled'||recurring&&['rest','holiday'].includes(day);
+    if(cancelled&&!includeCancelled)return;
+    const defaultAttendance=['sick','absent'].includes(day)?day:'unmarked';
+    result.push({
+      id:rule.id, occurrence, originalDate, date, subjectId:rule.subjectId,
+      title:recurring?subject?.name||'Занятие':rule.title,
+      teacher:subject?.teacher||'', room:override?.room??(rule.room||subject?.room||''),
+      start:override?.newStart||rule.start,end:override?.newEnd||rule.end,
+      kind:recurring?'lesson':rule.kind, recurring, cancelled,
+      attendance:cancelled?'cancelled':override?.attendance&&override.attendance!=='unmarked'?override.attendance:defaultAttendance,
+      comment:override?.comment||rule.comment||''
     });
   }
+  for(const rule of state.schedule){
+    const subject=subjects.get(rule.subjectId);
+    const dates=new Set([date]);
+    for(const override of overrides.values())if(override.scheduleId===rule.id&&override.newDate===date)dates.add(override.originalDate);
+    for(const originalDate of dates){
+      if(weekdayFor(originalDate)!==rule.weekday||!fits(rule,originalDate)||!fits(subject,originalDate))continue;
+      if(subject?.archived&&originalDate>=dateKey(new Date()))continue;
+      add(rule,originalDate,true);
+    }
+  }
+  for(const row of state.events){
+    if(row.date===date||overrides.get(occurrenceId(row.id,row.date))?.newDate===date)add(row,row.date,false);
+  }
+  return result.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)||a.occurrence.localeCompare(b.occurrence));
+}
+
+export function schedulePeriod(mode,today,{month,start,end,semester}){
+  const current=monthRange(today.slice(0,7),1);
+  if(mode==='current')return {startDate:today,endDate:current.endDate};
+  if(mode==='next')return {startDate:today,endDate:monthRange(today.slice(0,7),2).endDate};
+  if(mode==='month'&&month)return monthRange(month,1);
+  if(mode==='semester')return semester||null;
+  if(mode==='until'&&end)return {startDate:today,endDate:end};
+  if(mode==='range'&&start&&end)return {startDate:start,endDate:end};
+  if(mode==='open')return {startDate:today,endDate:null};
+  return null;
+}
+export function overlaps(a,b){
+  return a.weekday===b.weekday&&a.start<b.end&&b.start<a.end&&
+    (!a.endDate||!b.startDate||b.startDate<=a.endDate)&&(!b.endDate||!a.startDate||a.startDate<=b.endDate);
+}
+export function planRuleChange(state,current,replacement,from,newId){
+  if(!current||!from||current.startDate&&current.startDate>=from){
+    return {schedule:[...state.schedule.filter(row=>row.id!==current?.id),replacement],lessonOverrides:state.lessonOverrides};
+  }
+  const previous={...current,endDate:shiftDate(from,-1)};
+  const next={...replacement,id:newId,startDate:replacement.startDate>from?replacement.startDate:from};
+  if(next.endDate&&next.endDate<next.startDate)throw Error('Конец периода раньше начала.');
+  const lessonOverrides=state.lessonOverrides.map(row=>{
+    if(row.scheduleId!==current.id||row.originalDate<from)return row;
+    if(!fits(next,row.originalDate)||weekdayFor(row.originalDate)!==next.weekday){
+      throw Error('У будущих занятий есть индивидуальные отметки. Сначала обработайте их в календаре.');
+    }
+    return {...row,id:occurrenceId(next.id,row.originalDate),scheduleId:next.id};
+  });
+  return {schedule:[...state.schedule.filter(row=>row.id!==current.id),previous,next],lessonOverrides};
+}
+
+export function attendanceTotals(events,today){
+  const totals={planned:0,held:0,present:0,sick:0,absent:0,unmarked:0};
+  for(const row of events){
+    if(row.cancelled||row.kind!=='lesson')continue;
+    totals.planned++;
+    if(row.date>today)continue;
+    if(row.attendance!=='unmarked'){totals.held++;totals[row.attendance]++;}
+    else totals.unmarked++;
+  }
+  return totals;
+}
 
   function createInitialData() {
     var today = new Date();

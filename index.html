@@ -43,17 +43,17 @@
     <div class="sidebar-heading"><span class="eyebrow">Мои предметы</span><button class="icon-button" data-action="new-subject" aria-label="Добавить предмет"><svg class="icon sm"><use href="#i-plus"/></svg></button></div>
     <div class="sidebar-subjects" id="sidebar-subjects"></div>
     <div class="sidebar-bottom">
-      <div class="local-note"><svg class="icon sm"><use href="#i-device"/></svg><div><b>Локальный кабинет</b>Изменения сохраняются<br>в этом браузере.</div></div>
+      <div class="local-note"><svg class="icon sm"><use href="#i-device"/></svg><div><b id="sidebar-storage-mode">Локальный кабинет</b><span id="sidebar-storage-status">Записи в этом браузере</span></div></div>
       <button class="profile" data-action="settings"><span class="avatar">Л</span><span class="profile-text"><b>Мой профиль</b><small>Личный кабинет</small></span><svg class="icon sm"><use href="#i-settings"/></svg></button>
     </div>
   </aside>
   <header class="topbar">
-    <div class="topbar-left"><button class="mobile-brand" data-action="navigate" data-view="today" aria-label="Лад — на главную"><span class="brand-mark"><svg class="icon"><use href="#i-music"/></svg></span>Лад</button><span class="topbar-title">Моё пространство</span><span class="topbar-divider">/</span><span class="topbar-title" id="topbar-section">Сегодня</span><span class="demo-tag">ЛОКАЛЬНО</span></div>
+    <div class="topbar-left"><button class="mobile-brand" data-action="navigate" data-view="today" aria-label="Лад — на главную"><span class="brand-mark"><svg class="icon"><use href="#i-music"/></svg></span>Лад</button><span class="topbar-title">Моё пространство</span><span class="topbar-divider">/</span><span class="topbar-title" id="topbar-section">Сегодня</span><span class="storage-indicator"><strong id="top-storage-mode">Локальный кабинет</strong><small id="top-storage-status" role="status">Записи в этом браузере</small></span></div>
     <div class="topbar-actions"><button class="search-trigger" data-action="search" aria-label="Поиск по заметкам, предметам и заданиям"><svg class="icon sm"><use href="#i-search"/></svg><span>Найти в кабинете</span><kbd class="key">Ctrl K</kbd></button><button class="button primary topbar-create" data-action="create"><svg class="icon sm"><use href="#i-plus"/></svg>Создать</button><button class="avatar top-avatar" data-action="settings" aria-label="Настройки и сохранение данных">Л</button></div>
   </header>
   <main class="main" id="main"></main>
   <nav class="bottom-nav" id="mobile-nav" aria-label="Главная навигация на телефоне"></nav>
-  <button class="mobile-add" data-action="create" aria-label="Добавить заметку, задание или занятие"><svg class="icon"><use href="#i-plus"/></svg>Добавить</button>
+  <button class="mobile-add" data-action="create" aria-label="Быстрое создание записи"><svg class="icon"><use href="#i-plus"/></svg></button>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><h2 id="modal-title"></h2><button class="icon-button" data-action="close-modal" aria-label="Закрыть окно"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="modal-body" id="modal-body"></div></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input id="import-input" type="file" accept=".json,application/json" hidden>
