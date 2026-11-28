@@ -598,7 +598,7 @@ const LEGACY='lad-theory-personal-v1';
     const form=modalBody.querySelector('form');
     if(form?.dataset.saving)return false;
     if(!form||!formChanged||baseline===JSON.stringify([...new FormData(form)]))return true;
-    const answer=await decision('В форме есть изменения, которые ещё не сохранены.',{title:'Несохранённые изменения',accept:'Закрыть без сохранения',cancel:'Продолжить редактирование',danger:true,save:true});
+    const answer=await decision('Сохранить внесённые изменения перед закрытием формы?',{title:'Несохранённые изменения',accept:'Не сохранять',cancel:'Продолжить редактирование',danger:true,save:true});
     if(answer==='save'){if(session&&(cloudInfo.failed||!navigator.onLine&&!database?.persistent)){formError('Облако недоступно. Продолжите редактирование или повторите сохранение после подключения.');return false;}form.dataset.confirmSave='true';form.requestSubmit();return false;}return answer===true;
   }
   modalBody.addEventListener('input',e=>{if(e.target.closest('form'))formChanged=true;});
@@ -606,7 +606,7 @@ const LEGACY='lad-theory-personal-v1';
   function openModal(title,html,context){
     flush();
     formChanged=false;
-    modal.dataset.size=context?.size||(html.includes('<form')?'standard':'compact');
+    modal.dataset.size=context?.size||(html.includes('calendar-bulk-form')?'wide':html.includes('<form')?'standard':'compact');
     modalBody.scrollTop=0;
     if(!modal.open)modalReturnFocus=document.activeElement;
     document.getElementById('modal-title').textContent=title;modalBody.innerHTML=html;modalContext=context||null;
@@ -737,7 +737,7 @@ const LEGACY='lad-theory-personal-v1';
       profileRow('grade','Шкала оценок','Проценты, буквы и GPA','grade-scale')+
       profileRow('calendar','Период журнала','Настройка диапазона дат','journal-range')+'</section>'+
       (session?'<section class="settings-group settings-exit">'+profileRow('logout','Выйти из аккаунта','Завершить сессию Google','logout')+'</section>':''),
-      {size:'wide'});
+      {size:'settings'});
     const user=session?.user;
     const google=user?.providerData?.find(item=>item.providerId==='google.com');
     document.getElementById('settings-name').textContent=user?.displayName||google?.displayName||(session?'Личный аккаунт':'Локальный кабинет');
@@ -868,13 +868,13 @@ const LEGACY='lad-theory-personal-v1';
       const order=Number(v('order'));if(!Number.isInteger(order)||order<0||order>1000000||v('startDate')&&v('endDate')&&v('startDate')>v('endDate'))return formError('Проверь порядок и даты курса.');
       Object.assign(obj,{order,archived:fd.has('archived'),startDate:v('startDate')||null,endDate:v('endDate')||null});
       obj.name=v('name');obj.short=obj.name[0].toUpperCase();obj.teacher=v('teacher');obj.room=v('room');obj.color=palette.includes(v('color'))?v('color'):palette[0];
-      if(isNew)state.subjects.push(obj);if(!await saveForm())return;closeModal();openSubject(obj.id);if(isNew&&fd.has('scheduleAfter')){showSubjectSchedule(obj);return;}toast(isNew?'Предмет добавлен':'Предмет обновлён');return;
+      if(isNew)state.subjects.push(obj);if(!await saveForm())return;closeModal();openSubject(obj.id);if(isNew&&fd.has('scheduleAfter')){showSubjectSchedule(obj);return;}if(!session)toast(isNew?'Предмет добавлен':'Предмет обновлён');return;
     }
     if(form.id==='task-form'){
       if(!v('title')||!validDate(v('due')))return formError('Укажи задание и корректную дату.');
       obj=state.tasks.find(function(t){return t.id===ctx.id;});var newTask=!obj;if(newTask)obj={id:uid('task'),done:false};
       obj.title=v('title');obj.subjectId=v('subjectId')||null;obj.noteId=ctx.noteId??null;obj.details=v('details');obj.due=v('due');
-      if(newTask)state.tasks.unshift(obj);if(!await saveForm())return;closeModal();render();toast(newTask?'Задание добавлено':'Задание обновлено');return;
+      if(newTask)state.tasks.unshift(obj);if(!await saveForm())return;closeModal();render();if(!session)toast(newTask?'Задание добавлено':'Задание обновлено');return;
     }
     if(form.id==='grade-form'){
       if(!subject(v('subjectId'))||(v('percent')!==''&&!validPercent(Number(v('percent'))))||!v('title')||!validDate(v('date')))return formError('Проверь предмет, оценку, название и дату.');
@@ -1106,7 +1106,7 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='new-event'){showEventForm(null,date||ui.calendarDate,sid,false);return;}
     if(a==='edit-event'){showEventForm(id,date,null,b.dataset.recurring==='true');return;}
     if(a==='open-event'){showEvent(id,date);return;}
-    if(a==='appearance'){openModal('Внешний вид',window.ladAppearance.settings(),{size:'standard'});return;}
+    if(a==='appearance'){openModal('Внешний вид',window.ladAppearance.settings(),{size:'settings'});return;}
     if(a==='settings'){showSettings();return;}
     if(a==='grade-scale'){showGradeScale();return;}
     if(a==='search'){showSearch();return;}
