@@ -222,3 +222,26 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
  .diagnostics dl { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
 }
 @media(prefers-reduced-motion:reduce) { .fold-trigger::after { transition:none!important } }
+
+.tabs.calendar-sections { display:flex; flex-wrap:wrap; gap:8px; padding:6px; margin-block:12px 20px }
+.tabs.calendar-sections .tab { padding:8px 14px; border-radius:9px; border:0 }
+.tabs.calendar-sections .active { background:var(--lavender); color:var(--purple-dark) }
+.day-create-menu { display:grid; gap:8px }
+.day-create-menu .button { justify-content:flex-start }
+@media screen and (min-width:781px) {
+ .notebook-layout { height:auto; min-height:65vh; overflow:visible; align-items:start }
+ .notebook-layout .notes-sidebar { position:sticky; top:80px; max-height:calc(100dvh - 96px) }
+ .notebook-layout .notebook-editor { overflow:visible; scrollbar-gutter:auto }
+ .notebook-editor .composer-tools { top:70px }
+}
+.notebook-editor :is(.note-block,h1,h2,h3) { scroll-margin-top:160px }
+.composer-tools { gap:2px; padding:5px 0 }
+.composer-tools > button,.composer-tools > .composer-menu > .fold-trigger { border:0; background:transparent; border-radius:7px }
+.composer-tools > button:is(:hover,[aria-pressed=true]),.composer-tools .fold-trigger[aria-expanded=true] { background:var(--lavender) }
+.composer-tools button:disabled { opacity:.34; cursor:default }
+.composer-tools > .composer-menu { margin:0 }
+.composer-tools .composer-menu[open] > :is(.music-picker,.outline-panel),.note-outline[open] > .outline-panel { width:min(350px,80vw); max-width:80vw; inset-inline:auto 0; max-height:45dvh; overflow:auto; padding:14px }
+.note-outline .outline-panel { box-sizing:border-box }
+@media(max-width:780px){
+ .composer-tools .composer-menu[open] > :is(.music-picker,.outline-panel) { position:fixed; inset:auto 8px calc(10px + env(safe-area-inset-bottom)); width:auto; max-width:none; }
+}

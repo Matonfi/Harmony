@@ -65,9 +65,27 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     '<div class="composer-blocks"></div>'+
     (preview?'':menu('＋ Добавить блок',Object.entries(types).map(([key,label])=>button('block:'+key,label)).join('')))+
     '<p class="note-warning composer-warning" role="alert" hidden></p><p class="meta composer-count"></p>';
+  const tools=root.querySelector('.composer-tools');
+  const outline=root.querySelector('.note-outline');
+  const outlinePanel=document.createElement('div');
+  outlinePanel.className='outline-panel';
+  outlinePanel.append(...Array.from(outline.children).slice(1));
+  outline.append(outlinePanel);
+  outline.classList.add('composer-menu');
+  if(tools){
+    const picker=root.querySelector('.music-panel');
+    picker.querySelector('.music-picker header').after(root.querySelector('.music-quick'));
+    const trigger=picker.querySelector('.fold-trigger');
+    trigger.textContent='♫';trigger.title='Музыкальные символы';trigger.setAttribute('aria-label',trigger.title);
+    picker.classList.add('composer-menu');
+    tools.append(root.querySelector('.composer-blocks + .composer-menu'),picker,outline);
+    const find=outline.querySelector('.fold-trigger');find.textContent='Поиск';find.title='Поиск и оглавление';
+    for(const b of tools.querySelectorAll('.fold-trigger'))if(!b.title)b.title=b.textContent;
+  }
   const surface=root.querySelector('.composer-blocks');
   const warning=root.querySelector('.composer-warning');
   function updateSummary(){
+    if(tools){tools.querySelector('[data-format=undo]').disabled=!stack.undo.length;tools.querySelector('[data-format=redo]').disabled=!stack.redo.length;}
     const body=plainBody(blocks);
     const stats=root.querySelector('.composer-count');
     const size=bodyBytes(stack.current||note.body);
@@ -338,6 +356,8 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
   }
   function updateActiveTools(){
     const node=selection?elementFor(selection):null;
+    const style=tools?.querySelector('.composer-menu .fold-trigger');
+    if(style)style.textContent=node?.closest('h1,h2,h3')?.tagName||'Aa';
     for(const [name,selector] of Object.entries({strong:'strong,b',em:'em,i',u:'u',s:'s,strike',sup:'sup',sub:'sub'})){
       root.querySelector('[data-format="'+name+'"]')?.setAttribute('aria-pressed',node&&active?.contains(node)&&node.closest(selector)?'true':'false');
     }
