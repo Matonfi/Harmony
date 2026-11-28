@@ -174,3 +174,20 @@ button.profile-row:hover,.setting-toggle:hover { background: var(--bg); }
 @media (prefers-reduced-motion:no-preference) {
   .agenda-days button,.schedule-rule,.mobile-add { transition: background-color var(--ease-time),box-shadow var(--ease-time); }
 }
+
+.schedule-template .schedule-rule { grid-template-columns:minmax(0,1fr); gap:4px; background:white; border-radius:3px 10px 10px 3px; }
+.schedule-template .schedule-rule small { grid-column:1; }
+.schedule-template .schedule-rule small:empty { display:none; }
+.schedule-template .schedule-rule:hover,.agenda-lesson .fold-trigger:hover,.week-event:hover { background:#f8f8fb; }
+.lesson-badge { display:inline-flex; align-items:center; justify-self:start; width:fit-content; border-radius:20px; padding:3px 9px; font-family:inherit; font-size:.75rem; line-height:1.45; font-weight:600; background:#f0f0f4; color:#696779; }
+.badge-present { background:#eaf5ee;color:#34734c; }
+.badge-sick { background:#fff4e3;color:#946121; }
+.badge-absent { background:#fcebec;color:#b42318; }
+.badge-cancelled { background:#f3eff7;color:#786984; }
+.badge-moved { background:#eeebfb;color:#5948b3; }
+.agenda-lesson .mark-trigger { grid-column:2; justify-self:start; padding:2px 0; border:0; background:transparent; min-height:32px; }
+.agenda-lesson .lesson-management { border-top:1px solid var(--line); padding-top:8px; }
+.cancelled-lessons { margin-top:10px; }
+.week-event { background:white; border-inline-start:3px solid var(--subject-color); }
+.week-event .lesson-badge { margin:3px 3px 0 0; }
+@media(max-width:680px){.agenda-lesson .mark-trigger { min-height:44px; }}

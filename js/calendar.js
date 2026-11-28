@@ -34,7 +34,19 @@ import {gradeScale,monthRange} from './grading.js';
   }
 
 export const dayLabels={study:'Учебный день',rest:'Выходной',holiday:'Праздник',sick:'Болел',absent:'Неявка'};
-export const attendanceLabels={unmarked:'Не отмечено',present:'Присутствовал',sick:'Болел',absent:'Неявка',cancelled:'Отменено'};
+export const attendanceLabels={unmarked:'Не отмечено',present:'Присутствовал',sick:'Болел',absent:'Неявка'};
+export function formatRoom(value){
+  const text=String(value??'').trim();
+  const match=/^(?:(?:кабинет|каб\.?|аудитория|ауд\.?)\s*)?(\d+[а-яёa-z]?)$/iu.exec(text);
+  return match?'каб. '+match[1]:text;
+}
+export function rulePeriod(start,end){
+  const fmt=date=>localDate(date).toLocaleDateString('ru-RU',{day:'numeric',month:'long',...(start&&end&&start.slice(0,4)!==end.slice(0,4)?{year:'numeric'}:{})});
+  if(!start)return end?'До '+fmt(end):'';
+  if(!end)return 'С '+fmt(start);
+  if(start===end)return fmt(start);
+  return start.slice(0,7)===end.slice(0,7)?Number(start.slice(-2))+'–'+fmt(end):fmt(start)+' – '+fmt(end);
+}
 export const occurrenceId=(rule,date)=>rule+'_'+date;
 export const weekdayFor=date=>(localDate(date).getDay()+6)%7+1;
 export const shiftDate=(date,days)=>dateKey(addDays(date,days));
@@ -53,7 +65,7 @@ function eventsOn(state,date,{includeCancelled=false}={}){
     if(destination!==date)return;
     const subject=subjects.get(rule.subjectId);
     const day=dayOverride(state,date)?.status;
-    const cancelled=override?.status==='cancelled'||recurring&&['rest','holiday'].includes(day);
+    const cancelled=override?.status==='cancelled'||!override&&recurring&&['rest','holiday'].includes(day);
     if(cancelled&&!includeCancelled)return;
     const defaultAttendance=['sick','absent'].includes(day)?day:'unmarked';
     result.push({
@@ -62,7 +74,9 @@ function eventsOn(state,date,{includeCancelled=false}={}){
       teacher:subject?.teacher||'', room:override?.room??(rule.room||subject?.room||''),
       start:override?.newStart||rule.start,end:override?.newEnd||rule.end,
       kind:recurring?'lesson':rule.kind, recurring, cancelled,
-      attendance:cancelled?'cancelled':override?.attendance&&override.attendance!=='unmarked'?override.attendance:defaultAttendance,
+      status:cancelled?'cancelled':destination!==originalDate||override?.newStart&&override.newStart!==rule.start?'moved':'scheduled',
+      cancelReason:cancelled?(override?.status==='cancelled'?'Индивидуальная отмена':dayLabels[day]):'',
+      attendance:override?.attendance||defaultAttendance,
       comment:override?.comment||rule.comment||''
     });
   }

@@ -136,8 +136,8 @@ const LEGACY='lad-theory-personal-v1';
   }
   function eventButton(e,kind){
     var attrs='data-action="open-event" data-id="'+esc(e.occurrence)+'" data-date="'+e.date+'" '+colorAttr(e.subjectId);
-    if(kind==='week')return '<button class="week-event" draggable="true" '+attrs+'><span class="event-time">'+e.start+'–'+e.end+'</span><strong>'+esc(e.title)+'</strong><span class="event-room">'+esc([e.room,!e.recurring&&e.kind==='lesson'?'Дополнительное занятие':''].filter(Boolean).join(' · '))+'</span></button>';
-    return '<div class="schedule-item"><div class="schedule-time">'+e.start+'<small>'+e.end+'</small></div><button class="schedule-event" '+attrs+'><strong>'+esc(e.title)+'</strong><span class="meta">'+esc(e.room||'Место не указано')+(e.recurring?' · занятие':e.kind==='lesson'?' · дополнительное занятие':' · событие')+'</span></button></div>';
+    if(kind==='week')return '<button class="week-event" draggable="true" '+attrs+'><span class="event-time">'+e.start+'–'+e.end+'</span><strong>'+esc(e.title)+'</strong><span class="event-room">'+esc([e.teacher,D.formatRoom(e.room),!e.recurring&&e.kind==='lesson'?'Дополнительное занятие':''].filter(Boolean).join(' · '))+'</span>'+lessonBadge(e.status)+(e.kind==='lesson'?lessonBadge(e.attendance):'')+'</button>';
+    return '<div class="schedule-item"><div class="schedule-time">'+e.start+'<small>'+e.end+'</small></div><button class="schedule-event" '+attrs+'><strong>'+esc(e.title)+'</strong><span class="meta">'+esc([e.teacher,D.formatRoom(e.room),!e.recurring&&e.kind==='lesson'?'Доп. занятие':''].filter(Boolean).join(' · '))+'</span></button></div>';
   }
   function recentNotes(notes){
     return notes.map(function(n){return '<button class="recent-note" data-action="open-note" data-id="'+esc(n.id)+'">'+subjectPill(n.subjectId)+'<h3>'+esc(n.title||'Без названия')+'</h3><p>'+esc(noteSummary(n))+'</p></button>';}).join('');
@@ -161,6 +161,10 @@ const LEGACY='lad-theory-personal-v1';
           '" aria-pressed="'+(key===date)+'">'+day+'<strong>'+Number(key.slice(-2))+'</strong></button>';
       }).join('')+'</div></div>';
   }
+  function lessonBadge(key){
+    const labels={...D.attendanceLabels,scheduled:'Запланировано',cancelled:'Отменено',moved:'Перенесено'};
+    return '<span class="lesson-badge badge-'+key+'">'+labels[key]+'</span>';
+  }
   function lessonCard(lesson){
     const date=lesson.date,sid=lesson.subjectId;
     const attrs=dateAttrs(date,sid),ref=attrs+' data-id="'+esc(lesson.occurrence)+'"';
@@ -168,30 +172,36 @@ const LEGACY='lad-theory-personal-v1';
     const tasks=sid?state.tasks.filter(t=>t.subjectId===sid&&(!t.done||t.due===date)):[];
     const grades=state.grades.filter(g=>g.date===date&&g.subjectId===sid);
     return '<article class="agenda-lesson" '+colorAttr(sid)+'><time>'+esc(lesson.start)+'<small>'+esc(lesson.end)+'</small></time>'+
-      '<lad-fold><button type="button" class="fold-trigger" aria-expanded="false"><span><strong>'+esc(lesson.title)+'</strong><small>'+esc([!lesson.recurring&&lesson.kind==='lesson'?'Дополнительное занятие':'',lesson.teacher,lesson.room,notes.length?'Конспекты: '+notes.length:''].filter(Boolean).join(' · '))+'</small></span>'+
-      (lesson.kind==='lesson'?'<span class="day-status">'+D.attendanceLabels[lesson.attendance]+'</span>':'')+'</button>'+
+      '<lad-fold><button type="button" class="fold-trigger" aria-expanded="false"><span><strong>'+esc(lesson.title)+'</strong><small>'+esc([!lesson.recurring&&lesson.kind==='lesson'?'Дополнительное занятие':'',lesson.teacher,D.formatRoom(lesson.room),notes.length?'Конспекты: '+notes.length:''].filter(Boolean).join(' · '))+'</small></span>'+
+      lessonBadge(lesson.status)+'</button>'+
+      (lesson.cancelled?'<p class="meta">Причина отмены · '+esc(lesson.cancelReason)+'</p>'+btn('Провести занятие в этот день','lesson-set','compact',ref+' data-value="restore"')+btn('Изменить статус дня','day-override','compact',attrs):'')+
       (lesson.comment?'<p>'+esc(lesson.comment)+'</p>':'')+
       (tasks.length?'<h4>Домашние задания</h4>'+taskRows(tasks,5):'')+
       (notes.length?'<h4>Конспекты</h4>'+noteRows(notes):'')+
       (grades.length?'<h4>Оценки за день</h4>'+grades.map(g=>'<p>'+esc(g.title)+' · '+badge(g.percent,g.letter)+'</p>').join(''):'')+
-      '<div class="button-row">'+(sid?btn('Предмет','open-subject','compact','data-id="'+esc(sid)+'"'):'')+
-      btn('Конспект','new-note','compact',attrs)+btn('Задание','new-task','compact',attrs)+
-      (sid?btn('Оценка','new-grade','compact',attrs):'')+
-      btn('Изменить занятие','open-event','compact',ref)+
-      (lesson.kind==='lesson'?btn('Посещение','lesson-override','compact',ref):'')+'</div></lad-fold></article>';
+      '<div class="button-row">'+(sid?btn('Предмет','open-subject','compact','data-id="'+esc(sid)+'"','book'):'')+
+      btn('Конспект','new-note','compact',attrs,'note')+btn('Задание','new-task','compact',attrs,'tasks')+
+      (sid?btn('Оценка','new-grade','compact',attrs,'grade'):'')+
+      '</div><div class="button-row lesson-management">'+btn('Изменить','open-event','compact',ref)+btn('Перенести','lesson-override','compact',ref)+
+      (!lesson.cancelled?btn('Отменить','lesson-set','compact',ref+' data-value="cancel"'):'')+'</div></lad-fold>'+
+      (lesson.kind==='lesson'&&!lesson.cancelled?btn(lessonBadge(lesson.attendance),'lesson-marks','mark-trigger',ref+' aria-label="Посещение · '+D.attendanceLabels[lesson.attendance]+'"'):'')+'</article>';
   }
   function agendaTimeline(date,events){
     const active=events.filter(e=>!e.cancelled);
     const day=D.dayOverride(state,date)?.status;
     const now=new Date(),clock=String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
     const next=date===todayKey()?active.find(e=>e.start>=clock):null;
+    const cancelled=events.filter(e=>e.cancelled);
     const title=day==='holiday'?'Праздничный день. Занятия отменены':day==='rest'?(date===todayKey()?'Сегодня выходной':'Выходной'):
       !state.schedule.length&&!state.events.length?'Расписание ещё не составлено':date===todayKey()?'Сегодня занятий нет':'На этот день занятий нет';
     return '<section class="surface padded agenda-timeline"><div class="section-heading"><h2>Занятия</h2>'+
       btn('Настроить день','day-override','compact',dateAttrs(date))+'</div>'+dayStatusLine(date)+
       (active.length?'<p class="meta">'+plural(active.length,'занятие','занятия','занятий')+(next?' · Ближайшее '+esc(next.start+' · '+next.title):'')+'</p>':
-      empty(title,date===todayKey()&&!day?'Можно посвятить время самостоятельной работе.':'',btn('Настроить расписание','calendar-section','soft','data-mode="schedule"'),true))+
-      events.map(lessonCard).join('')+'</section>';
+      session&&cloudStatus==='Подключение…'?'<p class="meta">Загрузка расписания…</p>':
+      day==='rest'||day==='holiday'||cancelled.length?'':!state.schedule.length&&!state.events.length?
+      empty(title,'',btn('Настроить расписание','calendar-section','soft','data-mode="schedule"'),true):
+      '<p>На этот день занятий нет.</p>'+btn('Добавить занятие','new-event','compact',dateAttrs(date)))+
+      active.map(lessonCard).join('')+(cancelled.length?'<lad-fold class="cancelled-lessons"><button type="button" class="fold-trigger">Отменённые занятия · '+cancelled.length+'</button><div>'+cancelled.map(lessonCard).join('')+'</div></lad-fold>':'')+'</section>';
   }
   function renderToday(){
     const date=agendaDate||todayKey();
@@ -220,7 +230,7 @@ const LEGACY='lad-theory-personal-v1';
     var tasks=state.tasks.filter(function(t){return t.subjectId===s.id;}).sort(function(a,b){return Number(a.done)-Number(b.done)||a.due.localeCompare(b.due);});
     var grades=state.grades.filter(function(g){return g.subjectId===s.id;}).sort(function(a,b){return b.date.localeCompare(a.date);});
     var avg=summary(grades);
-    var head='<div class="breadcrumbs">'+textBtn('Предметы','navigate','data-view="subjects"')+'<span>/</span><span>'+esc(s.name)+'</span></div><div class="page-heading"><div class="subject-header"><span class="subject-symbol" style="--subject-color:'+s.color+'">'+icon('book')+'</span><div><h1>'+esc(s.name)+'</h1><p>'+esc(s.teacher||'Личный предмет')+(s.room?' · '+esc(s.room):'')+'</p></div></div>'+ibtn('Редактировать предмет','edit-subject','edit','data-id="'+esc(s.id)+'"')+'</div><div class="tabs subject-tabs" role="group" aria-label="Разделы предмета">'+[['overview','Обзор'],['notes','Заметки'],['tasks','Задания'],['grades','Оценки']].map(function(t){return '<button class="tab'+(ui.subjectTab===t[0]?' active':'')+'" data-action="subject-tab" data-tab="'+t[0]+'" aria-pressed="'+(ui.subjectTab===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>';
+    var head='<div class="breadcrumbs">'+textBtn('Предметы','navigate','data-view="subjects"')+'<span>/</span><span>'+esc(s.name)+'</span></div><div class="page-heading"><div class="subject-header"><span class="subject-symbol" style="--subject-color:'+s.color+'">'+icon('book')+'</span><div><h1>'+esc(s.name)+'</h1><p>'+esc([s.teacher,D.formatRoom(s.room)].filter(Boolean).join(' · '))+'</p></div></div>'+ibtn('Редактировать предмет','edit-subject','edit','data-id="'+esc(s.id)+'"')+'</div><div class="tabs subject-tabs" role="group" aria-label="Разделы предмета">'+[['overview','Обзор'],['notes','Заметки'],['tasks','Задания'],['grades','Оценки']].map(function(t){return '<button class="tab'+(ui.subjectTab===t[0]?' active':'')+'" data-action="subject-tab" data-tab="'+t[0]+'" aria-pressed="'+(ui.subjectTab===t[0])+'">'+t[1]+'</button>';}).join('')+'</div>';
     if(ui.subjectTab==='notes')return head+'<div class="section-heading"><h2>'+plural(notes.length,'запись','записи','записей')+'</h2>'+btn('Новая заметка','new-note','primary','data-subject="'+esc(s.id)+'"','plus')+'</div>'+(notes.length?'<div class="note-list-grid">'+notes.map(function(n){return '<button class="note-tile" data-action="open-note" data-id="'+esc(n.id)+'"><span class="chip neutral">'+(n.tag==='question'?'Вопрос':n.tag==='idea'?'Идея':'Конспект')+'</span><h3>'+esc(n.title||'Без названия')+'</h3><p>'+esc(noteSummary(n))+'</p><div class="meta">'+updatedLabel(n)+(n.pinned?' · закреплено':'')+'</div></button>';}).join('')+'</div>':empty('Начни свою тетрадь','Правило, музыкальный пример или мысль — всё может стать первой записью.',btn('Создать заметку','new-note','primary','data-subject="'+esc(s.id)+'"','plus')));
     if(ui.subjectTab==='tasks')return head+'<div class="section-heading"><h2>Домашние задания</h2>'+btn('Добавить','new-task','primary','data-subject="'+esc(s.id)+'"','plus')+'</div><section class="surface"><div class="task-list">'+taskRows(tasks)+'</div></section>';
     if(ui.subjectTab==='grades')return head+'<section class="surface padded"><h2>Текущая средняя</h2>'+badge(avg.mean)+(avg.partial?' · неполные данные':'')+'<div class="section-heading"><h2>История работ</h2>'+btn('Добавить оценку','new-grade','primary','data-subject="'+esc(s.id)+'"')+'</div>'+grades.map(g=>'<article class="journal-tools"><b>'+esc(g.title)+'</b> · '+dateLabel(g.date)+' '+badge(g.percent,g.letter)+' '+ibtn('Редактировать работу','edit-grade','edit','data-id="'+esc(g.id)+'"')+'<p>'+esc(g.comment)+'</p></article>').join('')+textBtn('Шкала оценок','grade-scale')+'</section>';
@@ -347,8 +357,8 @@ const LEGACY='lad-theory-personal-v1';
           return '<section class="surface padded"><div class="section-heading"><h2>'+day+'</h2>'+
             ibtn('Добавить занятие','schedule-edit','plus','data-weekday="'+(i+1)+'"')+'</div>'+
             (rows.length?rows.map(r=>'<button class="schedule-rule" '+colorAttr(r.subjectId)+' data-action="schedule-scope" data-id="'+esc(r.id)+'">'+
-              '<time>'+esc(r.start+'–'+r.end)+'</time><strong>'+esc(subjectName(r.subjectId))+'</strong><small>'+
-              esc([subject(r.subjectId)?.teacher,r.room||subject(r.subjectId)?.room,r.startDate&&'с '+dateLabel(r.startDate),r.endDate&&'до '+dateLabel(r.endDate)].filter(Boolean).join(' · '))+
+              '<strong>'+esc(subjectName(r.subjectId))+'</strong><time>'+esc(r.start+'–'+r.end)+'</time><small>'+D.rulePeriod(r.startDate,r.endDate)+'</small><small>'+
+              esc([subject(r.subjectId)?.teacher,D.formatRoom(r.room||subject(r.subjectId)?.room)].filter(Boolean).join(' · '))+
               '</small></button>').join(''):'<p class="meta">Занятий нет</p>')+'</section>';
         }).join('')+'</div>')+extraSection;
   }
@@ -365,7 +375,7 @@ const LEGACY='lad-theory-personal-v1';
       '<div class="attendance-totals">'+Object.entries(labels).map(([key,label])=>'<div class="surface"><strong>'+totals[key]+'</strong><small>'+label+'</small></div>').join('')+'</div>'+
       '<p class="meta">Будущие занятия входят в план. Отмены исключены из статистики, занятия без отметки показаны отдельно.</p>'+
       (rows.length?'<div class="surface padded">'+rows.map(row=>'<button class="schedule-rule" '+colorAttr(row.subjectId)+' data-action="lesson-override" data-id="'+esc(row.occurrence)+'" '+dateAttrs(row.date,row.subjectId)+'>'+
-        '<time>'+esc(dateLabel(row.date)+' · '+row.start)+'</time><strong>'+esc(row.title)+'</strong><span class="day-status">'+D.attendanceLabels[row.attendance]+'</span></button>').join('')+
+        '<time>'+esc(dateLabel(row.date)+' · '+row.start)+'</time><strong>'+esc(row.title)+'</strong><small>'+esc([row.teacher,D.formatRoom(row.room)].filter(Boolean).join(' · '))+'</small>'+lessonBadge(row.status)+(row.cancelled?'':lessonBadge(row.attendance))+'</button>').join('')+
         '</div>':empty('За этот период занятий нет','Выберите другой диапазон.'));
   }
   function findOccurrence(id,date){
@@ -385,11 +395,14 @@ const LEGACY='lad-theory-personal-v1';
     const row=state.lessonOverrides.find(item=>item.id===id);
     openModal(lesson.title+' · '+dateLabel(date),'<form id="lesson-override-form">'+
       '<p class="meta">Изменения действуют только для этого занятия.</p>'+
-      field('Посещение',choice('attendance',Object.entries(D.attendanceLabels),row?.status==='cancelled'?'cancelled':row?.attendance||'unmarked'))+
+      field('Статус занятия',choice('lessonStatus',[['scheduled','Провести занятие'],['cancelled','Отменено']],lesson.cancelled?'cancelled':'scheduled'))+field('Посещение',choice('attendance',Object.entries(D.attendanceLabels),lesson.attendance))+
       field('Дата занятия',input('date',date,'',true,'date'))+
       '<div class="field-row">'+field('Начало',input('start',lesson.start,'',true,'time'))+field('Окончание',input('end',lesson.end,'',true,'time'))+'</div>'+
       field('Аудитория',input('room',lesson.room))+field('Комментарий',input('comment',row?.comment,'Необязательно'))+
       (row?btn('Сбросить изменения занятия','reset-lesson','quiet','data-id="'+esc(id)+'"'):'')+formFooter('Сохранить')+'</form>',{lesson});
+    const form=modalBody.querySelector('form');
+    const sync=()=>{form.elements.attendance.disabled=form.elements.lessonStatus.value==='cancelled';};
+    form.elements.lessonStatus.addEventListener('change',sync);sync();
   }
   function showScheduleForm(id,weekday,from){
     const row=state.schedule.find(item=>item.id===id);
@@ -843,7 +856,7 @@ const LEGACY='lad-theory-personal-v1';
     if(form.id==='lesson-override-form'){
       const original=ctx.lesson,date=v('date'),start=v('start'),end=v('end');
       if(!validDate(date)||!validTime(start)||!validTime(end)||end<=start)return formError('Проверьте дату и время занятия.');
-      const status=v('attendance')==='cancelled'?'cancelled':'scheduled';
+      const status=v('lessonStatus');
       if(status!=='cancelled'&&D.eventsOn(state,date).some(r=>r.occurrence!==original.occurrence&&start<r.end&&r.start<end)&&!form.dataset.overlapAccepted){
         form.dataset.overlapAccepted='true';return formError('В это время уже есть занятие. Повторите сохранение, чтобы подтвердить пересечение.');
       }
@@ -851,10 +864,10 @@ const LEGACY='lad-theory-personal-v1';
       if(!base)return formError('Правило этого занятия уже удалено.');
       const moved=date!==original.originalDate, retimed=start!==base.start||end!==base.end;
       const room=v('room')===(base.room||subject(base.subjectId)?.room||'')?null:v('room');
-      const attendance=status==='cancelled'?'unmarked':v('attendance'),comment=v('comment');
+      const attendance=status==='cancelled'?original.attendance:v('attendance'),comment=v('comment');
       const row={id:original.occurrence,scheduleId:original.id,originalDate:original.originalDate,status,attendance,
         newDate:moved?date:null,newStart:retimed?start:null,newEnd:retimed?end:null,room,comment};
-      if(status==='scheduled'&&attendance==='unmarked'&&!moved&&!retimed&&room===null&&!comment){
+      if(status==='scheduled'&&attendance==='unmarked'&&!moved&&!retimed&&room===null&&!comment&&!D.dayOverride(state,date)){
         state.lessonOverrides=state.lessonOverrides.filter(r=>r.id!==row.id);
       }else replaceRecord('lessonOverrides',row);
       finishCalendarSave();return;
@@ -989,6 +1002,21 @@ const LEGACY='lad-theory-personal-v1';
       toast('Для облачных исключений расписания требуется обновление правил.');return;
     }
     if(a==='day-override'){showDayOverride(date);return;}
+    if(a==='lesson-marks'||a==='lesson-set'){
+      const lesson=findOccurrence(id,date);if(!lesson)return;
+      if(a==='lesson-marks'){
+        if(lesson.cancelled)return;
+        openModal('Посещение · '+lesson.title,'<div class="day-create-menu">'+Object.keys(D.attendanceLabels).map(key=>btn(lessonBadge(key),'lesson-set','',dateAttrs(date,lesson.subjectId)+' data-id="'+esc(id)+'" data-value="'+key+'" aria-pressed="'+(key===lesson.attendance)+'"')).join('')+'</div>');return;
+      }
+      const value=b.dataset.value;
+      const previous=state.lessonOverrides.find(r=>r.id===id);
+      const row={id,scheduleId:lesson.id,originalDate:lesson.originalDate,status:'scheduled',attendance:lesson.attendance,newDate:null,newStart:null,newEnd:null,room:null,comment:'',...previous};
+      if(value==='restore')row.status='scheduled';
+      else if(value==='cancel')row.status='cancelled';
+      else if(!lesson.cancelled&&Object.hasOwn(D.attendanceLabels,value))row.attendance=value;
+      else return;
+      replaceRecord('lessonOverrides',row);finishCalendarSave();return;
+    }
     if(a==='lesson-override'){showLessonOverride(id,date);return;}
     if(a==='schedule-scope'){
       const row=state.schedule.find(item=>item.id===id);
@@ -1192,7 +1220,7 @@ const LEGACY='lad-theory-personal-v1';
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
   async function startCabinet(){
   if(session){
-    const updateStatus=(text,info)=>{cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
+    const updateStatus=(text,info)=>{if(info?.failed&&!cloudInfo.failed)toast(info.error||text);cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
       if(draftKey&&text==='Сохранено в облаке'&&!saveTimer&&database&&!database.dirty){try{const raw=localStorage.getItem(draftKey);if(raw){const draft=JSON.parse(raw);const n=state.notes.find(n=>n.id===draft.id);if(n&&comparable(n)===comparable(draft))localStorage.removeItem(draftKey);}}catch{}}
       document.querySelector('#sidebar-storage-status').textContent=text;document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
     try{database=await connect(session,state,()=>{if(!ready)return;
