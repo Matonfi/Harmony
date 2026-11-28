@@ -8,12 +8,14 @@
     amethyst:['Amethyst','#1a1424','#282033','#efe6f6','#453650','#c09aef']
   };
   const accents={theme:['Акцент темы'],lavender:['Лавандовый','#6553bd','#b2a3ff'],green:['Зелёный','#287042','#85cc99'],blue:['Синий','#325eb3','#94b5ff'],teal:['Бирюзовый','#176d73','#79cfd0'],amber:['Янтарный','#875b10','#e9bd69'],graphite:['Графитовый','#525663','#b9bfce'],pink:['Розовый','#9b4269','#eba2c5']};
+  const densityOptions={comfortable:'Комфортная',compact:'Компактная'};
+  const sizeOptions={normal:'Обычный',large:'Увеличенный',largest:'Крупный'};
   const defaults={theme:'system',accent:'theme',density:'comfortable',size:'normal',motion:false,score:false};
   const key='lad-appearance-v1',root=document.documentElement,scheme=matchMedia('(prefers-color-scheme:dark)');
   let prefs={...defaults},busy=false;
   try{
     const saved=JSON.parse(localStorage.getItem(key));
-    for(const [k,values] of Object.entries({theme:Object.keys(themes),accent:Object.keys(accents),density:['comfortable','compact'],size:['normal','large','largest'],motion:[true,false],score:[true,false]}))
+    for(const [k,values] of Object.entries({theme:Object.keys(themes),accent:Object.keys(accents),density:Object.keys(densityOptions),size:Object.keys(sizeOptions),motion:[true,false],score:[true,false]}))
       if(values.includes(saved?.[k]))prefs[k]=saved[k];
   }catch{}
   const resolved=()=>prefs.theme==='system'?(scheme.matches?'graphite':'light'):prefs.theme;
@@ -26,22 +28,87 @@
     document.querySelector('meta[name="theme-color"]').content=bg;
   }
   function save(){paint();try{localStorage.setItem(key,JSON.stringify(prefs));}catch{}}
-  paint();scheme.addEventListener('change',()=>{if(prefs.theme==='system')paint();});
-  function settings(){
-    const select=(k,label,items)=>'<label class="field"><span class="field-label">'+label+'</span><select data-pref="'+k+'">'+Object.entries(items).map(([v,t])=>'<option value="'+v+'" '+(prefs[k]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
-    return '<div class="appearance"><h3>Тема оформления</h3><div class="theme-grid">'+Object.entries(themes).map(([k,[label]])=>{
-      const [,bg,paper,,line,accent]=themes[k==='system'?(scheme.matches?'graphite':'light'):k];
-      return '<button type="button" data-pick-theme="'+k+'" aria-pressed="'+(prefs.theme===k)+'"><i style="--preview-bg:'+bg+';--preview-card:'+paper+';--preview-line:'+line+';--preview-accent:'+accent+'"><b></b></i>'+label+'</button>';
-    }).join('')+'</div><h3>Цвет интерфейса</h3><div class="accent-grid">'+Object.entries(accents).map(([k,[label,light,dark]])=>'<button type="button" aria-label="'+label+'" title="'+label+'" data-accent="'+k+'" aria-pressed="'+(prefs.accent===k)+'" style="--swatch:'+((root.style.colorScheme==='dark'?dark:light)||themes[resolved()][5])+'"></button>').join('')+'</div>'+
-    select('density','Плотность',{comfortable:'Комфортная',compact:'Компактная'})+select('size','Текст заметок',{normal:'Обычный',large:'Увеличенный',largest:'Крупный'})+
-    [['motion','Уменьшенные анимации'],['score','Светлая поверхность нот']].map(([k,t])=>'<label><input type="checkbox" data-pref="'+k+'" '+(prefs[k]?'checked':'')+'> '+t+'</label>').join('')+'<button type="button" class="button" data-reset-appearance>Сбросить оформление</button></div>';
+  paint();
+  scheme.addEventListener('change',()=>{
+    if(prefs.theme==='system')paint();
+    refreshSettings(document.querySelector('.appearance'));
+  });
+
+  function previewStyle(theme){
+    const [,bg,paper,ink,line,accent]=themes[theme==='system'?(scheme.matches?'graphite':'light'):theme];
+    return '--preview-bg:'+bg+';--preview-card:'+paper+';--preview-text:'+ink+';--preview-line:'+line+';--preview-accent:'+accent;
   }
-  document.addEventListener('change',e=>{const k=e.target.dataset.pref;if(Object.hasOwn(defaults,k)){prefs[k]=e.target.type==='checkbox'?e.target.checked:e.target.value;save();}});
+  function swatch(accent){
+    return accents[accent][root.style.colorScheme==='dark'?2:1]||themes[resolved()][5];
+  }
+  function choiceGroup(name,label,description,options){
+    return '<fieldset class="appearance-group"><legend>'+label+'</legend>'+
+      (description?'<p id="appearance-'+name+'-hint">'+description+'</p>':'')+
+      '<div class="appearance-segments" data-options="'+name+'">'+
+      Object.entries(options).map(([value,title])=>{
+        const sample=name==='density'?'<span class="density-sample" data-sample="'+value+'"><i></i><i></i><i></i></span>':
+          '<span class="text-sample" data-sample="'+value+'">Aa</span>';
+        return '<label><input type="radio" name="appearance-'+name+'" data-pref="'+name+'" value="'+value+'"'+
+          (prefs[name]===value?' checked':'')+(description?' aria-describedby="appearance-'+name+'-hint"':'')+'>'+
+          '<span class="appearance-segment"><span aria-hidden="true">'+sample+'</span><span>'+title+'</span></span></label>';
+      }).join('')+'</div></fieldset>';
+  }
+  function switchRow(name,label,description){
+    return '<label class="setting-toggle"><span><strong id="appearance-'+name+'">'+label+'</strong>'+
+      '<small id="appearance-'+name+'-hint">'+description+'</small></span>'+
+      '<input type="checkbox" role="switch" data-pref="'+name+'" aria-labelledby="appearance-'+name+'" aria-describedby="appearance-'+name+'-hint"'+
+      (prefs[name]?' checked':'')+'></label>';
+  }
+  function settings(){
+    return '<div class="appearance"><section class="appearance-section" aria-labelledby="appearance-style">'+
+      '<h3 id="appearance-style">Оформление</h3><div class="appearance-group"><h4 id="appearance-themes">Тема оформления</h4>'+
+      '<div class="theme-grid" role="group" aria-labelledby="appearance-themes">'+Object.entries(themes).map(([key,[label]])=>
+        '<button type="button" data-pick-theme="'+key+'" aria-pressed="'+(prefs.theme===key)+'">'+
+        '<span class="theme-preview" style="'+previewStyle(key)+'" aria-hidden="true"><i></i><b></b></span>'+
+        '<span class="theme-label">'+label+'</span></button>').join('')+'</div></div>'+
+      '<div class="appearance-group"><h4 id="appearance-accent">Цвет интерфейса</h4>'+
+      '<div class="accent-grid" role="group" aria-labelledby="appearance-accent">'+Object.entries(accents).map(([key,[label]])=>
+        '<button type="button" title="'+label+'" data-accent="'+key+'" aria-pressed="'+(prefs.accent===key)+'" style="--swatch:'+swatch(key)+'">'+
+        '<span class="accent-swatch" aria-hidden="true"></span><span>'+label+'</span></button>').join('')+
+      '</div></div></section><div class="appearance-layout">'+
+      '<section class="appearance-section" aria-labelledby="appearance-interface"><h3 id="appearance-interface">Интерфейс</h3>'+
+      choiceGroup('density','Плотность','Размер элементов и расстояние между ними',densityOptions)+'</section>'+
+      '<section class="appearance-section" aria-labelledby="appearance-editor"><h3 id="appearance-editor">Редактор заметок</h3>'+
+      choiceGroup('size','Текст заметок',null,sizeOptions)+'</section></div>'+
+      '<section class="appearance-section" aria-labelledby="appearance-more"><h3 id="appearance-more">Дополнительные параметры</h3>'+
+      '<div class="appearance-switches">'+switchRow('motion','Уменьшенные анимации','Сократить визуальные эффекты и движения интерфейса.')+
+      switchRow('score','Светлая поверхность нот','Отображать нотные примеры на светлом фоне независимо от выбранной темы.')+'</div></section>'+
+      '<footer class="appearance-footer"><button type="button" class="button" data-reset-appearance>'+
+      '<svg class="icon sm" aria-hidden="true"><use href="#i-sync"/></svg>Сбросить оформление</button></footer></div>';
+  }
+  function refreshSettings(panel){
+    if(!panel)return;
+    for(const button of panel.querySelectorAll('[data-pick-theme]')){
+      button.setAttribute('aria-pressed',String(prefs.theme===button.dataset.pickTheme));
+    }
+    panel.querySelector('[data-pick-theme="system"] .theme-preview').style.cssText=previewStyle('system');
+    for(const button of panel.querySelectorAll('[data-accent]')){
+      button.setAttribute('aria-pressed',String(prefs.accent===button.dataset.accent));
+      button.style.setProperty('--swatch',swatch(button.dataset.accent));
+    }
+    for(const input of panel.querySelectorAll('input[data-pref]')){
+      const value=prefs[input.dataset.pref];
+      input.checked=input.type==='radio'?input.value===value:value;
+    }
+  }
+  document.addEventListener('change',e=>{
+    const input=e.target;
+    if(!input.matches('.appearance input[data-pref]'))return;
+    prefs[input.dataset.pref]=input.type==='checkbox'?input.checked:input.value;
+    save();
+  });
   document.addEventListener('click',async e=>{
     const b=e.target.closest('[data-pick-theme],[data-accent],[data-reset-appearance]');if(!b||busy)return;
     if(!b.dataset.pickTheme){
       if(b.dataset.accent)prefs.accent=b.dataset.accent;else prefs={...defaults};
-      save();const parent=b.closest('.appearance');parent.outerHTML=settings();return;
+      save();
+      refreshSettings(b.closest('.appearance'));
+      return;
     }
     if(b.dataset.pickTheme===prefs.theme)return;
     busy=true;const rect=b.getBoundingClientRect(),x=e.detail?e.clientX:rect.left+rect.width/2,y=e.detail?e.clientY:rect.top+rect.height/2;

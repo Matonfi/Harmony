@@ -1182,7 +1182,7 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='new-event'){showEventForm(null,date||ui.calendarDate,sid,false);return;}
     if(a==='edit-event'){showEventForm(id,date,null,b.dataset.recurring==='true');return;}
     if(a==='open-event'){showEvent(id,date);return;}
-    if(a==='appearance'){openModal('Внешний вид',window.ladAppearance.settings(),{size:'settings'});return;}
+    if(a==='appearance'){openModal('Внешний вид',window.ladAppearance.settings(),{size:'appearance'});return;}
     if(a==='settings'){showSettings();return;}
     if(a==='grade-scale'){showGradeScale();return;}
     if(a==='search'){showSearch();return;}

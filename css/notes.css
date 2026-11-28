@@ -26,7 +26,7 @@
 .note-list-head { justify-content: space-between; margin-bottom: var(--space-4); }
 .note-list-head h1 { font-size: 1.3rem; margin: 0; }
 .note-list-fields { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
-.note-list-fields label { display: grid; gap: 2px; font-size: .75rem; color: var(--text-secondary); }
+.note-list-fields label { display: grid; gap: 6px; font-size: .75rem; color: var(--text-secondary); }
 .note-list-fields select,.notebook-meta :is(select,input) {
   min-width: 0;
   max-width: 100%;
@@ -123,7 +123,7 @@
 .staff-output .music-staff { display: block; max-width: none; }
 .staff-note-controls + .staff-actions { margin-top: 10px; }
 .staff-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(124px,1fr)); gap: 8px; margin-block: 8px; }
-.staff-fields label,.staff-caption { min-width: 0; display: grid; gap: 4px; font-size: .82rem; }
+.staff-fields label,.staff-caption { min-width: 0; display: grid; gap: 6px; font-size: .82rem; }
 .staff-fields .staff-check { display: flex; align-items: center; gap: 6px; }
 .staff-rhythm { font-size: .8rem; }
 .staff-reading-caption { color: var(--text-secondary); margin: 4px 0; }

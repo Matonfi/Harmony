@@ -94,14 +94,14 @@ body:has(#modal[open]) { overflow: hidden; }
 .profile-row { border: 0; background: none; color: var(--ink); }
 .profile-row > .icon { flex: none; color: var(--purple-dark); }
 .profile-row > span:nth-child(2),.setting-toggle > span { flex: 1; min-width: 0; }
-.profile-row small,.setting-toggle small { display: block; color: var(--text-secondary); margin-top: 3px; line-height: 1.4; }
+.profile-row small,.setting-toggle small { display: block; color: var(--text-secondary); margin-top: 4px; line-height: 1.4; }
 button.profile-row:hover,.setting-toggle:hover { background: var(--bg); }
 .row-chevron { color: var(--text-secondary); font-size: 1.3rem; }
 .setting-toggle { cursor: pointer; }
 .setting-toggle input { appearance: none; width: 44px; height: 26px; border-radius: 20px; flex: none; background: var(--interactive-border); margin: 0; padding: 3px; cursor: pointer; }
-.setting-toggle input::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 2px #25243630; transition: transform var(--ease-time); }
-.setting-toggle input:checked { background: var(--purple-dark); }
-.setting-toggle input:checked::before { transform: translateX(18px); }
+.setting-toggle input::before { content: ''; display: block; width: 20px; height: 20px; border-radius: 50%; background: var(--bg); box-shadow: 0 1px 2px #25243630; transition: transform var(--ease-time); }
+.setting-toggle input:checked { background: var(--purple); }
+.setting-toggle input:checked::before { background: var(--on-accent); transform: translateX(18px); }
 .settings-exit .profile-row,.settings-exit .icon { color: var(--danger); }
 
 @media (max-width: 680px) {
