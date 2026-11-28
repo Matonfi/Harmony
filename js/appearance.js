@@ -28,7 +28,7 @@
   function save(){paint();try{localStorage.setItem(key,JSON.stringify(prefs));}catch{}}
   paint();scheme.addEventListener('change',()=>{if(prefs.theme==='system')paint();});
   function settings(){
-    const select=(k,label,items)=>'<label class="field">'+label+'<select data-pref="'+k+'">'+Object.entries(items).map(([v,t])=>'<option value="'+v+'" '+(prefs[k]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
+    const select=(k,label,items)=>'<label class="field"><span class="field-label">'+label+'</span><select data-pref="'+k+'">'+Object.entries(items).map(([v,t])=>'<option value="'+v+'" '+(prefs[k]===v?'selected':'')+'>'+t+'</option>').join('')+'</select></label>';
     return '<div class="appearance"><h3>Тема оформления</h3><div class="theme-grid">'+Object.entries(themes).map(([k,[label]])=>{
       const [,bg,paper,,line,accent]=themes[k==='system'?(scheme.matches?'graphite':'light'):k];
       return '<button type="button" data-pick-theme="'+k+'" aria-pressed="'+(prefs.theme===k)+'"><i style="--preview-bg:'+bg+';--preview-card:'+paper+';--preview-line:'+line+';--preview-accent:'+accent+'"><b></b></i>'+label+'</button>';

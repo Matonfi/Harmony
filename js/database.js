@@ -12,15 +12,16 @@ export async function connect(session,state,onChange,status){
  const col=g=>f.collection(db,'users',session.user.uid,g);
  const serverPending=new Set(),unavailable=new Set();
  let closed=false,lastSaved=null,validationError=false,imports=0;
+ let connectionError=null;
  const diagnostics=()=>({lastSaved,pending:pending.size>0||serverPending.size>0||imports>0,
-   failed:errors.size>0||validationError,
+   failed:errors.size>0||validationError, connectionError:connectionError?firebaseMessage(connectionError):'',
    error:validationError?'Проверьте заполнение полей.':errors.size?firebaseMessage(errors.values().next().value):''});
  function report(){
    if(closed)return;
    const info=diagnostics();
-   const message=info.failed?'Ошибка сохранения — повторить':!navigator.onLine?'Офлайн':
-     info.pending?'Изменения ожидают синхронизации':cached.size?'Подключение…':
-     lastSaved?'Сохранено в облаке':'Подключено к облаку';
+   const message=info.failed?'Ошибка сохранения':!navigator.onLine?'Офлайн':
+     connectionError?'Нет связи с облаком':info.pending?'Ожидает синхронизации':
+     cached.size?'Подключение…':lastSaved?'Сохранено в облаке':'Синхронизация активна';
    status(message,info);
  }
  function decode(group,snap){
@@ -114,7 +115,7 @@ export async function connect(session,state,onChange,status){
      if(['dayOverrides','lessonOverrides'].includes(g)&&err.code==='permission-denied'){
        unavailable.add(g);cached.delete(g);ok();report();return;
      }
-     no(err);
+     connectionError=err;report();no(err);
    }));
  })));
  }catch(e){close();throw e;}
@@ -133,18 +134,21 @@ export async function connect(session,state,onChange,status){
    try{
    for(let i=0;i<items.length;i+=100){
      const part=items.slice(i,i+100);
-     await f.runTransaction(db,async tx=>{
+     const written=await f.runTransaction(db,async tx=>{
+       let hasWrites=false;
        const snaps=await Promise.all(part.map(x=>tx.get(ref(x.group,x.row.id))));
        part.forEach(({group,row},j)=>{
          if(snaps[j].exists()){if(comparable(decode(group,snaps[j]))!==comparable(row))throw Error('Конфликт '+group+'/'+row.id);return;}
          tx.set(ref(group,row.id),{...payload(row),createdAt:f.serverTimestamp(),updatedAt:f.serverTimestamp()});
+         hasWrites=true;
        });
+       return hasWrites;
      });
      await Promise.all(part.map(async({group,row})=>{
        const snap=await f.getDocFromServer(ref(group,row.id));
        if(!snap.exists()||comparable(decode(group,snap))!==comparable(row))throw Error('Проверка импорта не завершена');
      }));
-     lastSaved=new Date();
+     if(written)lastSaved=new Date();
    }
    }finally{imports--;report();}
  }};

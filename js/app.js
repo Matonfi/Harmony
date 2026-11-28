@@ -86,13 +86,29 @@ const LEGACY='lad-theory-personal-v1';
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageProblem=false;updateSidebarSync('Сохранено в браузере');var el=document.getElementById('save-status');if(el)el.textContent='Сохранено в браузере';return true;}
     catch(e){storageProblem=true;updateSidebarSync('Ошибка сохранения');var el=document.getElementById('save-status');if(el)el.textContent='Не сохранено · скачай копию';toast('Браузер не сохранил изменения. Скачай копию в настройках.');return false;}
   }
-  function queueSave(){if(session){
-    cloudStatus='Сохранение…';
-    cloudInfo={...cloudInfo,pending:true};
-    updateSidebarSync(cloudStatus);
-    document.querySelector('#top-storage-status').textContent=cloudStatus;
+  function queueSave(){
+    clearTimeout(saveTimer);
+    saveTimer=setTimeout(persist,800);
+    if(session)showCloudStatus(cloudStatus,cloudInfo);
+    else{const status=document.getElementById('save-status');if(status)status.textContent='Сохраняется…';}
+  }
+  function showCloudStatus(text,info){
+    if(saveTimer&&info&&!info.failed&&!info.connectionError){
+      info={...info,pending:true};
+      text=navigator.onLine?'Ожидает синхронизации':'Офлайн';
+    }
+    cloudStatus=text;
+    if(info)cloudInfo=info;
+    const banner=document.getElementById('connection-status');
+    banner.textContent=cloudInfo.error||(!navigator.onLine?
+      (cloudInfo.pending?'Офлайн · изменения ожидают подключения':'Офлайн'):cloudInfo.connectionError||'');
+    banner.hidden=!banner.textContent;
     refreshProfileStatus();
-  }clearTimeout(saveTimer);var el=document.getElementById('save-status');if(el)el.textContent='Сохраняется…';saveTimer=setTimeout(persist,800);}
+    updateSidebarSync(text);
+    document.getElementById('top-storage-status').textContent=text;
+    const noteStatus=document.getElementById('save-status');
+    if(noteStatus)noteStatus.textContent=text;
+  }
   function flush(){if(saveTimer)persist();}
   function toast(message){
     const level=/ошибк|не удалось|отклон|заблокир/i.test(message)?'error':/дождитесь|лимит|сначала|несинхрониз/i.test(message)?'warning':/сохранен|удален|добавлен|обновл|скопирован|создан|закрепл/i.test(message)?'success':'info';
@@ -1017,17 +1033,18 @@ const LEGACY='lad-theory-personal-v1';
     sidebarToggle.setAttribute('aria-label',sidebarToggle.title);
   }
   try{setSidebar(localStorage.getItem('lad-sidebar-collapsed')==='true');}catch{}
-  const syncLabel=text=>({'Подключено к облаку':'Синхронизация активна','Изменения ожидают синхронизации':'Ожидает синхронизации','Ошибка сохранения — повторить':'Ошибка сохранения'})[text]||text;
   function updateSidebarSync(text){
-    const label=syncLabel(text),trigger=document.querySelector('.sidebar-sync');
+    const label=text,trigger=document.querySelector('.sidebar-sync');
     trigger.title=label;trigger.setAttribute('aria-label',label+' · подробности');
     trigger.querySelector('[role=status]').textContent=label;
-    const glyph=label==='Сохранено в браузере'?'device':label.includes('Ошибка')?'sync-error':label==='Офлайн'?'device':label.startsWith('Сохранение')||label.startsWith('Ожидает')||label.startsWith('Подключение')?'sync':'cloud';
+    const glyph=label==='Сохранено в браузере'?'device':(label.includes('Ошибка')||label==='Нет связи с облаком')?'sync-error':label==='Офлайн'?'device':label.startsWith('Сохранение')||label.startsWith('Ожидает')||label.startsWith('Подключение')?'sync':'cloud';
     trigger.querySelector('use').setAttribute('href','#i-'+glyph);
     const status=sidebarPopover.querySelector('[data-sync-status]');if(status)status.textContent=label;
     const retry=sidebarPopover.querySelector('[data-action=retry]');if(retry)retry.hidden=!cloudInfo.failed;
     const last=sidebarPopover.querySelector('[data-sync-last]');if(last)last.textContent=cloudInfo.lastSaved?.toLocaleString('ru-RU')||'Нет подтверждённых записей';
-    const pending=sidebarPopover.querySelector('[data-sync-pending]');if(pending)pending.textContent=cloudInfo.pending?'Есть':'Нет';
+    const pending=sidebarPopover.querySelector('[data-sync-pending]');if(pending)pending.textContent=cloudInfo.pending?'Есть':cloudInfo.failed?'Запись отклонена':'Нет';
+    const connection=sidebarPopover.querySelector('[data-sync-connection]');
+    if(connection)connection.textContent=!navigator.onLine?'Офлайн':cloudInfo.connectionError?'Нет связи с облаком':'Есть сеть';
   }
   sidebarPopover.addEventListener('toggle',()=>{if(!sidebarPopover.matches(':popover-open'))sidebarAnchor?.setAttribute('aria-expanded','false');});
   function showSidebarPopover(anchor,profile){
@@ -1044,7 +1061,7 @@ const LEGACY='lad-theory-personal-v1';
       ['Данные и синхронизация','profile-data','device'],['Учебные настройки','profile-study','book'],
       ...(session?[['Выйти из аккаунта','logout','logout']]:[])
     ].map(([label,action,symbol])=>btn(label,action,'',null,symbol)).join(''):
-      '<strong>Данные и синхронизация</strong><p data-sync-status></p><dl><dt>Режим</dt><dd>'+(session?'Облачный':'Локальный')+'</dd><dt>Подключение</dt><dd>'+(navigator.onLine?'Есть сеть':'Офлайн')+'</dd>'+
+      '<strong>Данные и синхронизация</strong><p data-sync-status></p><dl><dt>Режим</dt><dd>'+(session?'Облачный':'Локальный')+'</dd><dt>Подключение</dt><dd data-sync-connection>'+(navigator.onLine?'Есть сеть':'Офлайн')+'</dd>'+
       (session?'<dt>Последняя запись</dt><dd data-sync-last></dd><dt>Ожидающие изменения</dt><dd data-sync-pending></dd>':'')+
       '</dl>'+btn('Повторить сохранение','retry','compact','hidden')+btn('Настройки данных','profile-data','compact');
     if(!profile){updateSidebarSync(session?cloudStatus:storageProblem?'Ошибка сохранения':'Сохранено в браузере');
@@ -1332,9 +1349,19 @@ const LEGACY='lad-theory-personal-v1';
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
   async function startCabinet(){
   if(session){
-    const updateStatus=(text,info)=>{const banner=document.getElementById('connection-status');banner.hidden=!(info?.failed||!navigator.onLine||info?.pending&&!navigator.onLine);banner.textContent=info?.error||(!navigator.onLine?'Офлайн · изменения ожидают подключения':'');if(info?.failed&&!cloudInfo.failed)notify(info.error||text,'error',{label:'Повторить',run:()=>database?.retry()});cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
-      if(draftKey&&text==='Сохранено в облаке'&&!saveTimer&&database&&!database.dirty){try{const raw=localStorage.getItem(draftKey);if(raw){const draft=JSON.parse(raw);const n=state.notes.find(n=>n.id===draft.id);if(n&&comparable(n)===comparable(draft))localStorage.removeItem(draftKey);}}catch{}}
-      updateSidebarSync(text);document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
+    const updateStatus=(text,info)=>{
+      if(info?.failed&&!cloudInfo.failed)notify(info.error||text,'error',{label:'Повторить',run:()=>database?.retry()});
+      showCloudStatus(text,info);
+      if(draftKey&&cloudStatus==='Сохранено в облаке'&&!database?.dirty&&database){
+        try{
+          const raw=localStorage.getItem(draftKey);
+          if(raw){
+            const draft=JSON.parse(raw),note=state.notes.find(n=>n.id===draft.id);
+            if(note&&comparable(note)===comparable(draft))localStorage.removeItem(draftKey);
+          }
+        }catch{}
+      }
+    };
     try{document.querySelector('#entry-status').classList.add('loading-state');database=await connect(session,state,()=>{if(!ready)return;
       if(ui.view!=='notes'||ui.preview||!ui.noteId){render();return;}
       const n=state.notes.find(row=>row.id===ui.noteId);

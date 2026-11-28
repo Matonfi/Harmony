@@ -34,6 +34,8 @@ button:disabled{cursor:not-allowed}
 ::selection { background:var(--lavender);color:var(--ink) }
 .appearance { display:grid;gap:14px }
 .appearance h3 {margin:0}
+.appearance .field {display:grid;gap:8px;margin:0}
+.appearance .field-label {margin:0}
 .theme-grid,.accent-grid {display:flex;gap:8px;flex-wrap:wrap}
 .theme-grid button,.accent-grid button {background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:6px;cursor:pointer}
 .theme-grid button[aria-pressed=true],.accent-grid button[aria-pressed=true]{outline:2px solid var(--purple);outline-offset:1px}
