@@ -245,3 +245,37 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
 @media(max-width:780px){
  .composer-tools .composer-menu[open] > :is(.music-picker,.outline-panel) { position:fixed; inset:auto 8px calc(10px + env(safe-area-inset-bottom)); width:auto; max-width:none; }
 }
+
+.block-menu[open] > div {
+  min-width: min(212px, 72vw);
+  padding: 5px;
+  gap: 2px;
+  border-radius: 12px;
+  box-shadow: 0 8px 28px #2524361c;
+}
+.block-menu [data-format] {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: .9rem;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.block-menu [data-format]::before { width: 1em; color: var(--purple-dark); text-align: center; }
+.block-menu [data-format=up]::before { content: '↑'; }
+.block-menu [data-format=down]::before { content: '↓'; }
+.block-menu [data-format=duplicate]::before { content: '⧉'; }
+.block-menu [data-format=remove]::before { content: '×'; color: inherit; }
+.block-menu [data-format]:is(:hover,:focus-visible) { background: var(--lavender); }
+.block-menu [data-format]:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
+.block-menu [data-format=remove] { color: #a43042; margin-top: 3px; }
+.block-menu [data-format=remove]:is(:hover,:focus-visible) { background: #fff0f2; }
+@media (pointer: coarse) { .block-menu [data-format] { min-height: 44px; } }
