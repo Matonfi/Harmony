@@ -1,0 +1,49 @@
+html[data-theme] {
+ --bg:var(--theme-bg);--paper:var(--theme-surface);--ink:var(--theme-ink);--line:var(--theme-border);
+ --purple:var(--theme-accent);--purple-dark:var(--theme-accent);--muted:color-mix(in srgb,var(--ink) 72%,var(--paper));
+ --text-secondary:var(--muted);--lavender:color-mix(in srgb,var(--purple) 15%,var(--paper));
+ --shadow:0 8px 28px #0002;accent-color:var(--purple);scrollbar-color:var(--muted) var(--bg);
+}
+::selection { background:var(--lavender);color:var(--ink) }
+.appearance { display:grid;gap:14px }
+.appearance h3 {margin:0}
+.theme-grid,.accent-grid {display:flex;gap:8px;flex-wrap:wrap}
+.theme-grid button,.accent-grid button {background:var(--paper);border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:6px;cursor:pointer}
+.theme-grid button[aria-pressed=true],.accent-grid button[aria-pressed=true]{outline:2px solid var(--purple);outline-offset:1px}
+.theme-grid i {width:80px;height:42px;display:grid;background:var(--preview-bg);border-left:13px solid var(--preview-line);padding:6px;border-radius:5px;margin-bottom:4px}
+.theme-grid b {background:var(--preview-card);padding:7px}.theme-grid b::after{content:'';display:block;width:16px;height:6px;background:var(--preview-accent);border-radius:3px}
+.accent-grid button {width:40px;height:40px;background:var(--swatch);border:4px solid var(--paper)}
+[data-size=large] .rich-note {font-size:1.2rem}[data-size=largest] .rich-note{font-size:1.45rem}
+@media(min-width:781px){[data-density=compact] :is(.padded,.modal-body){padding:16px}[data-density=compact] .agenda-lesson{padding-block:8px}}
+[data-motion=true] *,[data-motion=true] *::before,[data-motion=true] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important}
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+::view-transition-old(root){z-index:1}::view-transition-new(root){z-index:2}
+html .button.primary,html .mobile-add {background:var(--purple);color:var(--on-accent)}
+#decision {padding:24px;background:var(--paper);color:var(--ink);max-width:min(420px,92vw)}
+#decision p {line-height:1.6}#decision input {width:100%;padding:10px}
+#toast {display:grid;gap:8px;right:16px;left:auto;bottom:16px;transform:none;background:transparent;box-shadow:none;padding:0;max-width:min(370px,calc(100vw - 32px));pointer-events:none}
+#toast .notice {pointer-events:auto;position:relative;display:grid;gap:4px;max-height:25dvh;overflow:auto;padding:12px 42px 12px 14px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-inline-start:4px solid var(--purple);box-shadow:var(--shadow);border-radius:12px}
+.notice button {color:var(--purple);background:none;border:0;cursor:pointer}.notice .dismiss{position:absolute;right:4px;top:4px;font-size:20px;padding:5px}
+#toast .error {border-inline-start-color:#cf515d}#toast .warning{border-inline-start-color:#b88626}#toast .success{border-inline-start-color:#348350}
+@media(max-width:780px){#toast{bottom:calc(142px + env(safe-area-inset-bottom))}}
+@media screen {
+ html[data-score=false] .staff-output svg{color:var(--ink)}
+ html[data-score=false] .staff-output svg>rect:first-of-type{fill:var(--paper)}
+ html[data-score=false] .staff-output [color="#252436"]{color:var(--ink)}
+ html[data-score=false] .staff-output [color="#5948b3"]{color:var(--purple)}
+}
+@media print {html[data-theme]{color-scheme:light!important;--bg:white;--paper:white;--ink:black;--muted:#444;--text-secondary:#444;--line:#ccc;--purple:#453481}#toast,#decision{display:none!important}}
+
+
+#connection-status { margin-inline-start:var(--sidebar); padding:8px 24px;background:var(--lavender);color:var(--ink) }
+.input-error {color:light-dark(#aa293d,#ff9aaa)}
+[aria-invalid=true]{outline:2px solid light-dark(#aa293d,#ff9aaa)}
+#toast {color:var(--ink);text-align:start;max-height:45dvh;overflow:auto;}
+body.locked #entry-status:not(:empty){min-height:2.5em}
+
+.loading-state::after {content:'';display:block;margin:8px auto;width:60%;height:4px;border-radius:4px;background:linear-gradient(90deg,var(--line),var(--purple),var(--line));background-size:200% 100%;animation:loading-bar 1.2s ease infinite}
+@keyframes loading-bar {to{background-position:200% 0}}
+@media(prefers-reduced-motion:reduce){.loading-state::after{animation:none}}
+html[data-theme] .grade-option span {background:var(--paper);color:var(--ink)}
+html[data-theme] .staff-output text[fill="#5948b3"] { fill:var(--purple) }
+html[data-score=true] .staff-output text[fill="#5948b3"] { fill:#5948b3 }

@@ -1,3 +1,4 @@
+import {notify,decision,confirmAction,firebaseMessage} from './feedback.js';
 import './disclosure.js';
 import {dateRange,planCalendar,planCopy} from './calendar-plan.js';
 import * as D from './calendar.js';
@@ -20,21 +21,21 @@ const LEGACY='lad-theory-personal-v1';
   var main = document.getElementById('main');
   var modal = document.getElementById('modal');
   var modalBody = document.getElementById('modal-body');
-  var invalidLocalData=false, storageProblem = false, saveTimer = null, toastTimer = null, modalReturnFocus = null, modalContext = null;
+  var invalidLocalData=false, storageProblem = false, saveTimer = null, modalReturnFocus = null, modalContext = null;
   var importCandidate = null, migrationSource = null;
   const draftKey=session?.trusted?'lad-draft-'+session.user.uid:null;
   function writeDraft(note){
     if(!draftKey)return;
     try{localStorage.setItem(draftKey,JSON.stringify(note));}catch{toast('Черновик доступен только во вкладке. Скачайте JSON.');}
   }
-  function restoreDraft(){
+  async function restoreDraft(){
     if(!draftKey)return;
     try{
       const raw=localStorage.getItem(draftKey);if(!raw)return;
       const note=normalize('notes',JSON.parse(raw));
       const cloud=state.notes.find(n=>n.id===note.id);
       if(cloud&&comparable(note)===comparable(cloud)){localStorage.removeItem(draftKey);return;}
-      if(confirm('Есть локальный черновик заметки. Открыть восстановленную копию?')){
+      if(await confirmAction('Есть локальный черновик заметки. Открыть восстановленную копию?')){
         note.id=uid('note');if(note.subjectId&&!subject(note.subjectId))note.subjectId=null;
         state.notes.unshift(note);database.save();openNote(note.id);
       }
@@ -80,7 +81,7 @@ const LEGACY='lad-theory-personal-v1';
   }
   function persist(){
     clearTimeout(saveTimer);saveTimer=null;
-    if(session){try{database?.save();return true;}catch(e){toast('Ошибка сохранения: '+e.message);return false;}}
+    if(session){try{database?.save();return true;}catch(e){notify(firebaseMessage(e),'error');return false;}}
     if(invalidLocalData){toast('Исходный файл повреждён. Новые записи можно скачать в JSON.');return false;}
     try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageProblem=false;var el=document.getElementById('save-status');if(el)el.textContent='Сохранено в браузере';return true;}
     catch(e){storageProblem=true;var el=document.getElementById('save-status');if(el)el.textContent='Не сохранено · скачай копию';toast('Браузер не сохранил изменения. Скачай копию в настройках.');return false;}
@@ -93,7 +94,10 @@ const LEGACY='lad-theory-personal-v1';
     refreshProfileStatus();
   }clearTimeout(saveTimer);var el=document.getElementById('save-status');if(el)el.textContent='Сохраняется…';saveTimer=setTimeout(persist,800);}
   function flush(){if(saveTimer)persist();}
-  function toast(message){var el=document.getElementById('toast');clearTimeout(toastTimer);el.textContent=message;el.classList.add('visible');toastTimer=setTimeout(function(){el.classList.remove('visible');},3400);}
+  function toast(message){
+    const level=/ошибк|не удалось|отклон|заблокир/i.test(message)?'error':/дождитесь|лимит|сначала|несинхрониз/i.test(message)?'warning':/сохранен|удален|добавлен|обновл|скопирован|создан|закрепл/i.test(message)?'success':'info';
+    notify(message,level);
+  }
   function activeSubjects(){return state.subjects.filter(s=>!s.archived).sort((a,b)=>(a.order??0)-(b.order??0));}
   function renderNav(){
     document.getElementById('desktop-nav').innerHTML=navItems.map(function(n){var active=ui.view===n.id||(ui.view==='subject'&&n.id==='subjects');return '<button class="nav-item" data-action="navigate" data-view="'+n.id+'"'+(active?' aria-current="page"':'')+'>'+icon(n.icon)+'<span>'+n.name+'</span>'+(n.id==='notes'?'<span class="nav-count">'+state.notes.length+'</span>':'')+'</button>';}).join('');
@@ -329,9 +333,9 @@ const LEGACY='lad-theory-personal-v1';
       slot.innerHTML='Получена новая версия заметки. '+btn('Открыть новую версию','note-reload','compact');
     }else slot.hidden=true;
   }
-  function mayLeaveNote(){
-    if(composer?.hasOversize())return confirm('Часть текста превышает лимит и не сохранена. Покинуть редактор?');
-    if(editorConflict?.id===ui.noteId)return confirm('У вас есть черновик с конфликтом. Покинуть редактор?');
+  async function mayLeaveNote(){
+    if(composer?.hasOversize())return await confirmAction('Часть текста превышает лимит и не сохранена. Покинуть редактор?');
+    if(editorConflict?.id===ui.noteId)return await confirmAction('У вас есть черновик с конфликтом. Покинуть редактор?');
     return true;
   }
   function choice(name,options,selected){
@@ -589,9 +593,13 @@ const LEGACY='lad-theory-personal-v1';
     }
     queueMicrotask(markDates);return head+selectionTools()+body+'<div class="calendar-legend"><span>'+icon('calendar','sm')+'Цветные блоки — занятия</span><span>'+icon('tasks','sm')+'Пунктир — сроки ДЗ</span><span>'+icon('note','sm')+'Заметки связаны с датой</span></div></div>';
   }
-  let formChanged=false;
-  function allowDiscard(){
-    return !formChanged||confirm('В форме есть несохранённые изменения. Закрыть её?');
+  let formChanged=false,baseline='';
+  async function allowDiscard(){
+    const form=modalBody.querySelector('form');
+    if(form?.dataset.saving)return false;
+    if(!form||!formChanged||baseline===JSON.stringify([...new FormData(form)]))return true;
+    const answer=await decision('В форме есть изменения, которые ещё не сохранены.',{title:'Несохранённые изменения',accept:'Закрыть без сохранения',cancel:'Продолжить редактирование',danger:true,save:true});
+    if(answer==='save'){if(session&&(cloudInfo.failed||!navigator.onLine&&!database?.persistent)){formError('Облако недоступно. Продолжите редактирование или повторите сохранение после подключения.');return false;}form.dataset.confirmSave='true';form.requestSubmit();return false;}return answer===true;
   }
   modalBody.addEventListener('input',e=>{if(e.target.closest('form'))formChanged=true;});
   modalBody.addEventListener('change',e=>{if(e.target.closest('form'))formChanged=true;});
@@ -602,14 +610,15 @@ const LEGACY='lad-theory-personal-v1';
     modalBody.scrollTop=0;
     if(!modal.open)modalReturnFocus=document.activeElement;
     document.getElementById('modal-title').textContent=title;modalBody.innerHTML=html;modalContext=context||null;
+    const form=modalBody.querySelector('form');baseline=form?JSON.stringify([...new FormData(form)]):'';
     if(!modal.open)modal.showModal();
     const focus=modalBody.querySelector('[autofocus]')||modal.querySelector('.modal-header button');
     focus.focus({preventScroll:true});
   }
   function closeModal(){if(modal.open)modal.close();modalContext=null;formChanged=false;}
   modal.addEventListener('close',function(){if(modalReturnFocus&&modalReturnFocus.isConnected)modalReturnFocus.focus();});
-  modal.addEventListener('cancel',e=>{e.preventDefault();if(allowDiscard())closeModal();});
-  modal.addEventListener('click',function(e){if(e.target===modal){var r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(allowDiscard())closeModal();}}});
+  modal.addEventListener('cancel',async e=>{e.preventDefault();if(await allowDiscard())closeModal();});
+  modal.addEventListener('click',async function(e){if(e.target===modal){var r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom){if(await allowDiscard())closeModal();}}});
   function field(label,inner,hint){return '<label class="field"><span class="field-label">'+label+'</span>'+inner+(hint?'<span class="field-hint">'+hint+'</span>':'')+'</label>';}
   function input(name,value,placeholder,required,type){return '<input name="'+name+'" type="'+(type||'text')+'" value="'+esc(value??'')+'"'+(placeholder?' placeholder="'+esc(placeholder)+'"':'')+(required?' required':'')+(!type||type==='text'?' maxlength="2000"':'')+(type==='date'?' min="1900-01-01" max="2199-12-31"':'')+'>';}
   function selectSubject(name,selected,free){return '<select name="'+name+'"'+(!free?' required':'')+'>'+subjectOptions(selected,free)+'</select>';}
@@ -718,7 +727,7 @@ const LEGACY='lad-theory-personal-v1';
       (session?profileRow('device','Перенести локальные записи',migration?'Объединение с облачным кабинетом':'На этом адресе подходящих записей нет',migration?'legacy':null)+
         profileRow('check','Повторить сохранение','Отправить изменения в облако','retry','hidden'):
         profileRow('spark','Добавить учебный пример','Заполнить локальный кабинет демонстрационными записями','reset-demo'))+
-      '</section><lad-fold class="settings-group diagnostics"><button type="button" class="fold-trigger" aria-expanded="false">Диагностика хранения</button><dl>'+
+      '</section><section class="settings-group">'+profileRow('settings','Внешний вид','Тема, цвет, плотность и текст заметок','appearance')+'</section><lad-fold class="settings-group diagnostics"><button type="button" class="fold-trigger" aria-expanded="false">Диагностика хранения</button><dl>'+
       '<dt>Режим</dt><dd>'+(session?'Облачный кабинет':'Локальный кабинет')+'</dd>'+
       (session?'<dt>Проект Firebase</dt><dd>'+esc(session.app.options.projectId)+'</dd><dt>База</dt><dd>(default)</dd>'+
       '<dt>Последнее облачное сохранение</dt><dd id="diagnostic-last"></dd><dt>Ожидающие изменения</dt><dd id="diagnostic-pending"></dd>':
@@ -736,9 +745,9 @@ const LEGACY='lad-theory-personal-v1';
     paintAvatar(modalBody.querySelector('.settings-avatar'),user);
     refreshProfileStatus();
   }
-  function allowSessionChange(message){
+  async function allowSessionChange(message){
     flush();
-    return !database?.dirty||confirm(message+' Есть несинхронизированные изменения. Сначала скачайте резервную копию или явно продолжите.');
+    return !database?.dirty||await confirmAction(message+' Есть несинхронизированные изменения. Сначала скачайте резервную копию или явно продолжите.');
   }
   modalBody.addEventListener('change',async event=>{
     const input=event.target;
@@ -769,7 +778,7 @@ const LEGACY='lad-theory-personal-v1';
     importCandidate=data;
     showConfirm('Объединить записи?', 'Предметы: '+data.subjects.length+', заметки: '+data.notes.length+', оценки: '+data.grades.length+'. Новых записей: '+plan.added.length+'. '+(session?'Записи будут отправлены в Firestore.':'Сохранение в этом браузере.'),'confirm-import');
   }
-  function showConfirm(title,description,action,id,extra){openModal(title,'<p class="modal-lead">'+esc(description)+'</p><div class="modal-footer">'+btn('Отмена','close-modal')+btn('Подтвердить',action,'danger','data-id="'+esc(id||'')+'" '+(extra||''))+'</div>');}
+  function showConfirm(title,description,action,id,extra){openModal(title,'<p class="modal-lead">'+esc(description)+'</p><div class="modal-footer">'+btn('Отмена','close-modal')+btn(action.startsWith('confirm-delete')?'Удалить':action==='confirm-import'?'Объединить':action==='reload-cabinet'?'Перезагрузить':'Продолжить',action,action.startsWith('confirm-delete')?'danger':'primary','data-id="'+esc(id||'')+'" '+(extra||''))+'</div>');}
   function exportData(){
     flush();var blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='lad-backup-'+todayKey()+'.json';a.click();setTimeout(function(){URL.revokeObjectURL(url);},1000);toast('Резервная копия готова к скачиванию');
   }
@@ -785,10 +794,40 @@ const LEGACY='lad-theory-personal-v1';
     }
     var el=document.getElementById('search-results');if(el)el.innerHTML=rows.length?rows.slice(0,25).map(function(r){return '<button class="search-result" data-action="'+r.action+'" data-id="'+esc(r.id)+'">'+icon(r.icon)+'<span><strong>'+esc(r.title)+'</strong><small>'+esc(r.sub)+'</small></span></button>';}).join(''):empty(q?'Ничего не найдено':'Что будем искать?',q?'Попробуй другое слово или часть названия.':'Поиск работает по предметам, заметкам и заданиям.',null,true);
   }
-  function formError(message){var el=document.getElementById('form-error');if(el){el.hidden=false;el.textContent=message;}return false;}
+  function formError(message){
+    const field=/пересеч|время|окончани/i.test(message)?modalBody.querySelector('[name=end]'):/процент/i.test(message)?modalBody.querySelector('[name=percent]'):/названи/i.test(message)?modalBody.querySelector('[name=name],[name=title]'):null;
+    if(field){field.focus();field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby','form-error');}
+    var el=document.getElementById('form-error');if(el){el.hidden=false;el.textContent=message;}return false;}
   async function onSubmit(event){
     var form=event.target;if(!form.matches('form'))return;event.preventDefault();
     var fd=new FormData(form),ctx=modalContext||{},obj;
+    if(form.dataset.saving)return;
+    const waitForServer=Boolean(session&&form.dataset.confirmSave);
+    if(waitForServer&&(database.dirty||!navigator.onLine))return formError('Дождитесь подключения и синхронизации. Введённые значения сохранены в форме.');
+    const localBefore=!session||waitForServer?structuredClone(state):null;
+    async function saveForm(){
+      if(waitForServer){
+        form.dataset.saving='true';form.inert=true;
+        const sent=structuredClone(state);
+        let ok=false;
+        try{ok=await database.save();}finally{delete form.dataset.saving;form.inert=false;}
+        if(ok)return true;
+        // Undo only this submit's local mutations; keep snapshots received during the write.
+        for(const group of Object.keys(sent).filter(k=>Array.isArray(sent[k]))){
+          const before=new Map(localBefore[group].map(row=>[row.id,row])),after=new Map(sent[group].map(row=>[row.id,row]));
+          for(const id of new Set([...before.keys(),...after.keys()])){
+            if(JSON.stringify(before.get(id))===JSON.stringify(after.get(id)))continue;
+            if(JSON.stringify(state[group].find(r=>r.id===id))!==JSON.stringify(after.get(id)))continue;
+            if(before.has(id))replaceRecord(group,before.get(id));else state[group]=state[group].filter(r=>r.id!==id);
+          }
+        }
+        return formError('Сервер не подтвердил сохранение. Проверьте подключение и повторите попытку.');
+      }
+      if(persist())return true;
+      if(localBefore)Object.assign(state,localBefore);
+      return formError('Сохранение недоступно. Форма осталась открытой.');
+    }
+    async function finishForm(){if(await saveForm()){closeModal();render();}}
     function v(key){return String(fd.get(key)||'').trim();}
     if(['period-form','exam-form','range-form'].includes(form.id)){
       const p={...preferences(state,todayKey())};
@@ -804,7 +843,7 @@ const LEGACY='lad-theory-personal-v1';
         else {p.mode=v('mode');if(p.mode==='semester')p.periodId=v('periodId');if(p.mode==='months'){p.month=v('month');p.months=Number(v('months'));}if(p.mode==='range'){p.startDate=v('startDate');p.endDate=v('endDate');}}
         state.settings=[p];
       }
-      persist();closeModal();render();return;
+      if(!await saveForm())return;closeModal();render();return;
     }
     if(form.id==='select-range-form'){
       try{if(v('end')<v('start'))throw Error('Конец раньше начала.');selectDays(v('start'),v('end'),false);}catch(error){return formError(error.message);}
@@ -813,11 +852,12 @@ const LEGACY='lad-theory-personal-v1';
     if(form.id==='calendar-bulk-form'){
       try{
         const plan=bulkPlan(form,ctx.days);
+        if(plan.writes.length>1&&!await decision('Изменений в расписании: '+plan.writes.length,{title:'Применить изменения?',accept:'Применить'}))return;
         for(const change of plan.writes){
           if(change.remove)state[change.group]=state[change.group].filter(row=>row.id!==change.remove);
           else replaceRecord(change.group,change.row);
         }
-        finishCalendarSave();
+        await finishForm();if(!modal.open&&!session)notify('Изменений сохранено: '+plan.writes.length,'success');
       }catch(error){return formError(error.message);}
       return;
     }
@@ -828,19 +868,19 @@ const LEGACY='lad-theory-personal-v1';
       const order=Number(v('order'));if(!Number.isInteger(order)||order<0||order>1000000||v('startDate')&&v('endDate')&&v('startDate')>v('endDate'))return formError('Проверь порядок и даты курса.');
       Object.assign(obj,{order,archived:fd.has('archived'),startDate:v('startDate')||null,endDate:v('endDate')||null});
       obj.name=v('name');obj.short=obj.name[0].toUpperCase();obj.teacher=v('teacher');obj.room=v('room');obj.color=palette.includes(v('color'))?v('color'):palette[0];
-      if(isNew)state.subjects.push(obj);persist();closeModal();openSubject(obj.id);if(isNew&&fd.has('scheduleAfter')){showSubjectSchedule(obj);return;}toast(isNew?'Предмет добавлен':'Предмет обновлён');return;
+      if(isNew)state.subjects.push(obj);if(!await saveForm())return;closeModal();openSubject(obj.id);if(isNew&&fd.has('scheduleAfter')){showSubjectSchedule(obj);return;}toast(isNew?'Предмет добавлен':'Предмет обновлён');return;
     }
     if(form.id==='task-form'){
       if(!v('title')||!validDate(v('due')))return formError('Укажи задание и корректную дату.');
       obj=state.tasks.find(function(t){return t.id===ctx.id;});var newTask=!obj;if(newTask)obj={id:uid('task'),done:false};
       obj.title=v('title');obj.subjectId=v('subjectId')||null;obj.noteId=ctx.noteId??null;obj.details=v('details');obj.due=v('due');
-      if(newTask)state.tasks.unshift(obj);persist();closeModal();render();toast(newTask?'Задание добавлено':'Задание обновлено');return;
+      if(newTask)state.tasks.unshift(obj);if(!await saveForm())return;closeModal();render();toast(newTask?'Задание добавлено':'Задание обновлено');return;
     }
     if(form.id==='grade-form'){
       if(!subject(v('subjectId'))||(v('percent')!==''&&!validPercent(Number(v('percent'))))||!v('title')||!validDate(v('date')))return formError('Проверь предмет, оценку, название и дату.');
       obj=state.grades.find(function(g){return g.id===ctx.id;});var newGrade=!obj;if(newGrade)obj={id:uid('grade')};
       obj.subjectId=v('subjectId');obj.percent=v('percent')===''?null:Number(v('percent'));obj.letter=category(obj.percent)?.letter??obj.letter;obj.comment=v('comment');obj.title=v('title');obj.date=v('date');if(newGrade)state.grades.push(obj);
-      persist();closeModal();openSubject(obj.subjectId,'grades');toast(session?cloudStatus:'Оценка сохранена. Средний балл обновлён.');return;
+      if(!await saveForm())return;closeModal();openSubject(obj.subjectId,'grades');toast(session?cloudStatus:'Оценка сохранена. Средний балл обновлён.');return;
     }
     if(form.id==='note-rename-form'){
       const note=state.notes.find(n=>n.id===ctx.id);if(!note)return;
@@ -851,7 +891,7 @@ const LEGACY='lad-theory-personal-v1';
       if(v('extras')==='cancel'&&['rest','holiday'].includes(row.status))cancelExtras(ctx.date);
       if(row.status==='study'&&!row.comment)state.dayOverrides=state.dayOverrides.filter(r=>r.id!==row.id);
       else replaceRecord('dayOverrides',row);
-      finishCalendarSave();return;
+      await finishForm();return;
     }
     if(form.id==='lesson-override-form'){
       const original=ctx.lesson,date=v('date'),start=v('start'),end=v('end');
@@ -870,7 +910,7 @@ const LEGACY='lad-theory-personal-v1';
       if(status==='scheduled'&&attendance==='unmarked'&&!moved&&!retimed&&room===null&&!comment&&!D.dayOverride(state,date)){
         state.lessonOverrides=state.lessonOverrides.filter(r=>r.id!==row.id);
       }else replaceRecord('lessonOverrides',row);
-      finishCalendarSave();return;
+      await finishForm();return;
     }
     if(form.id==='attendance-period-form'||form.id==='schedule-period-form'){
       const range=readSchedulePeriod(form);
@@ -890,13 +930,13 @@ const LEGACY='lad-theory-personal-v1';
           }
         }
       }catch(error){return formError(error.message);}
-      Object.assign(state,plan);finishCalendarSave();return;
+      Object.assign(state,plan);await finishForm();return;
     }
     if(form.id==='subject-schedule-form'){
       const rules=fd.getAll('weekdays').map(day=>({id:uid('schedule'),subjectId:ctx.subjectId,weekday:Number(day),start:v('start'),end:v('end'),room:'',startDate:v('startDate'),endDate:v('endDate')||null}));
       if(!rules.length||v('start')>=v('end')||v('endDate')&&v('endDate')<v('startDate'))return formError('Проверьте дни, время и период.');
-      if(rules.some(r=>state.schedule.some(s=>D.overlaps(s,r)))&&!confirm('Есть пересечения расписания. Добавить занятия?'))return;
-      state.schedule.push(...rules);finishCalendarSave();return;
+      if(rules.some(r=>state.schedule.some(s=>D.overlaps(s,r)))&&!await confirmAction('Есть пересечения расписания. Добавить занятия?'))return;
+      state.schedule.push(...rules);await finishForm();return;
     }
     if(form.id==='schedule-form'){
       const current=state.schedule.find(row=>row.id===ctx.id);
@@ -909,7 +949,7 @@ const LEGACY='lad-theory-personal-v1';
       }
       try{Object.assign(state,D.planRuleChange(state,current,replacement,ctx.from,uid('schedule')));}
       catch(error){return formError(error.message);}
-      finishCalendarSave();return;
+      await finishForm();return;
     }
     if(form.id==='event-form'){
       var date=v('date'),start=v('start'),end=v('end'),repeat=fd.has('recurring'),sid=v('subjectId')||null;
@@ -927,7 +967,7 @@ const LEGACY='lad-theory-personal-v1';
       var id=ctx.id||uid('event'),room=v('room');
       if(repeat)state.schedule.push({id:id,subjectId:sid,weekday:((localDate(date).getDay()+6)%7)+1,startDate:v('startDate')||date,endDate:v('endDate')||null,start:start,end:end,room:room});
       else state.events.push({id:id,subjectId:sid,title:v('title')||'Дополнительное занятие',date:date,start:start,end:end,room:room,comment:v('comment'),kind:sid?'lesson':'event'});
-      persist();closeModal();ui.view='calendar';ui.calendarDate=date;ui.calendarMode='day';render();toast(session?cloudStatus:repeat?'Еженедельное занятие сохранено':'Событие добавлено в календарь');return;
+      if(!await saveForm())return;closeModal();ui.view='calendar';ui.calendarDate=date;ui.calendarMode='day';render();toast(session?cloudStatus:repeat?'Еженедельное занятие сохранено':'Событие добавлено в календарь');return;
     }
   }
   function noteChanged(note){
@@ -1030,22 +1070,22 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='schedule-edit'){showScheduleForm(id,Number(b.dataset.weekday),b.dataset.from);return;}
     if(a==='schedule-period'||a==='attendance-period'){showPeriodForm(a==='attendance-period');return;}
     if(a==='reset-day'||a==='reset-lesson'){
-      if(!confirm('Сбросить внесённые изменения?'))return;
+      if(!await confirmAction('Сбросить внесённые изменения?'))return;
       if(a==='reset-day')state.dayOverrides=state.dayOverrides.filter(row=>row.date!==date);
       else state.lessonOverrides=state.lessonOverrides.filter(row=>row.id!==id);
       finishCalendarSave();return;
     }
     if(a==='delete-schedule-rule'){
-      if(!confirm('Удалить всю серию и её отметки посещаемости? Задания, заметки и оценки сохранятся.'))return;
+      if(!await confirmAction('Удалить всю серию и её отметки посещаемости? Задания, заметки и оценки сохранятся.'))return;
       state.schedule=state.schedule.filter(row=>row.id!==id);
       state.lessonOverrides=state.lessonOverrides.filter(row=>row.scheduleId!==id);
       finishCalendarSave();return;
     }
-    if(a==='close-modal'){if(allowDiscard())closeModal();return;}
-    if(a==='navigate'){if(!mayLeaveNote())return;closeModal();navigate(b.dataset.view);return;}
-    if(a==='open-subject'){if(!mayLeaveNote())return;closeModal();openSubject(id);return;}
-    if(a==='open-note'){if(!mayLeaveNote())return;closeModal();openNote(id);return;}
-    if(a==='open-note-list'){if(!mayLeaveNote())return;flush();ui.noteId=id;ui.preview=true;render();return;}
+    if(a==='close-modal'){if(await allowDiscard())closeModal();return;}
+    if(a==='navigate'){if(!await mayLeaveNote())return;closeModal();navigate(b.dataset.view);return;}
+    if(a==='open-subject'){if(!await mayLeaveNote())return;closeModal();openSubject(id);return;}
+    if(a==='open-note'){if(!await mayLeaveNote())return;closeModal();openNote(id);return;}
+    if(a==='open-note-list'){if(!await mayLeaveNote())return;flush();ui.noteId=id;ui.preview=true;render();return;}
     if(a==='subject-tab'){flush();ui.subjectTab=b.dataset.tab;render();return;}
     if(a==='day-create'){
       const attrs=dateAttrs(date,'');
@@ -1058,7 +1098,7 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='new-subject'){showSubjectForm();return;}
     if(a==='edit-subject'){showSubjectForm(id);return;}
     if(a==='new-note'){offerNote(sid,date);return;}
-    if(a==='note-template'){if(!mayLeaveNote())return;newNote(sid,date,b.dataset.template);return;}
+    if(a==='note-template'){if(!await mayLeaveNote())return;newNote(sid,date,b.dataset.template);return;}
     if(a==='new-task'){showTaskForm(null,sid,date);return;}
     if(a==='edit-task'){showTaskForm(id);return;}
     if(a==='new-grade'){showGradeForm(null,sid,date);return;}
@@ -1066,6 +1106,7 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='new-event'){showEventForm(null,date||ui.calendarDate,sid,false);return;}
     if(a==='edit-event'){showEventForm(id,date,null,b.dataset.recurring==='true');return;}
     if(a==='open-event'){showEvent(id,date);return;}
+    if(a==='appearance'){openModal('Внешний вид',window.ladAppearance.settings(),{size:'standard'});return;}
     if(a==='settings'){showSettings();return;}
     if(a==='grade-scale'){showGradeScale();return;}
     if(a==='search'){showSearch();return;}
@@ -1084,14 +1125,14 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='retry'){database?.retry();return;}
     if(a==='switch'){flush();location.reload();return;}
     if(a==='logout'){
-      if(!allowSessionChange('Выйти из аккаунта?'))return;
+      if(!await allowSessionChange('Выйти из аккаунта?'))return;
       try{await session.logout();}catch{toast('Не удалось выйти. Попробуйте ещё раз.');}
       return;
     }
     if(a==='clear-cache'){
       flush();
       if(database?.dirty){toast('Есть несинхронизированные изменения. Дождитесь сохранения или скачайте копию.');return;}
-      if(!confirm('Удалить облачный кэш и черновик на этом устройстве? Записи в облаке и локальный кабинет сохранятся.'))return;
+      if(!await confirmAction('Удалить облачный кэш и черновик на этом устройстве? Записи в облаке и локальный кабинет сохранятся.'))return;
       b.disabled=true;
       try{
         const key='lad-draft-'+session.user.uid;
@@ -1107,8 +1148,8 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='reload-cabinet'){location.reload();return;}
     if(a==='task-filter'){ui.taskFilter=b.dataset.filter;render();return;}
     if(a==='note-filter'){flush();ui.noteFilter=b.dataset.filter;render();return;}
-    if(a==='note-back'){if(!mayLeaveNote())return;flush();ui.noteId=null;render();return;}
-    if(a==='note-mode'){if(!mayLeaveNote())return;flush();ui.preview=b.dataset.mode==='preview';render();if(!ui.preview)composer?.focus();return;}
+    if(a==='note-back'){if(!await mayLeaveNote())return;flush();ui.noteId=null;render();return;}
+    if(a==='note-mode'){if(!await mayLeaveNote())return;flush();ui.preview=b.dataset.mode==='preview';render();if(!ui.preview)composer?.focus();return;}
     if(a==='note-save'){persist();return;}
     if(a==='note-reload'){render();return;}
     if(a==='note-conflict-copy'||a==='note-conflict-download'){
@@ -1121,11 +1162,12 @@ const LEGACY='lad-theory-personal-v1';
     if(['pin-note','note-to-task','note-rename','note-duplicate','note-copy','note-download','note-markdown','note-print','delete-note'].includes(a)){
       const note=state.notes.find(n=>n.id===id);if(!note)return;
       b.closest('lad-fold')?.removeAttribute('open');
-      if(a==='pin-note'){note.pinned=!note.pinned;noteChanged(note);b.textContent=note.pinned?'Открепить':'Закрепить';return;}
+      if(a==='pin-note'){const previous=note.pinned;note.pinned=!previous;noteChanged(note);b.textContent=note.pinned?'Открепить':'Закрепить';
+        if(!session){const stamp=note.updatedAt;notify(note.pinned?'Заметка закреплена':'Закрепление снято','success',{label:'Отменить',run:()=>{if(state.notes.includes(note)&&note.updatedAt===stamp){note.pinned=previous;noteChanged(note);render();}}});}return;}
       if(a==='note-to-task'){showTaskForm(null,note.subjectId,note.date,{noteId:note.id,title:note.title,details:plainBody(note.body).slice(0,1000)});return;}
       if(a==='note-rename'){openModal('Переименовать заметку','<form id="note-rename-form">'+
         field('Заголовок','<input name="title" maxlength="180" required value="'+esc(note.title)+'">')+formFooter('Сохранить')+'</form>',{id});return;}
-      if(a==='note-duplicate'){if(!mayLeaveNote())return;newNote(note.subjectId,note.date,'blank',{...note,id:uid('note'),pinned:false,
+      if(a==='note-duplicate'){if(!await mayLeaveNote())return;newNote(note.subjectId,note.date,'blank',{...note,id:uid('note'),pinned:false,
         title:(note.title+' — копия').slice(0,180),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});return;}
       if(a==='note-copy'){try{await navigator.clipboard.writeText(composer?.text()??plainBody(note.body));toast('Текст скопирован');}catch{toast('Браузер заблокировал буфер обмена.');}return;}
       if(a==='note-download'){
@@ -1135,23 +1177,23 @@ const LEGACY='lad-theory-personal-v1';
       }
       if(a==='note-markdown'){
         const source=editorConflict?.id===id?editorConflict.note.body:note.body;
-        if(noteHasStaff(source)&&!confirm('В Markdown останутся текст и подписи. Редактируемые ноты можно сохранить в JSON. Экспортировать Markdown?'))return;
+        if(noteHasStaff(source)&&!await confirmAction('В Markdown останутся текст и подписи. Редактируемые ноты можно сохранить в JSON. Экспортировать Markdown?'))return;
         const markdown=markdownBody(source);
         if(markdown===null){toast('Скачайте исходное содержимое заметки.');return;}
         downloadNote((note.title||'Заметка')+'.md',markdown,'text/markdown;charset=utf-8');return;
       }
       if(a==='note-print'){
-        if(!mayLeaveNote())return;ui.preview=true;render();
+        if(!await mayLeaveNote())return;ui.preview=true;render();
         document.body.classList.add('print-note');
         window.addEventListener('afterprint',()=>document.body.classList.remove('print-note'),{once:true});
         window.print();return;
       }
       if(a==='delete-note'){
-        if(!mayLeaveNote())return;
+        if(!await mayLeaveNote())return;
         showConfirm('Удалить заметку?','«'+(note.title||'Без названия')+'» будет удалена. Связанные задания сохранятся.','confirm-delete-note',id);return;
       }
     }
-    if(a.startsWith('delete-')&&!allowDiscard())return;
+    if(a.startsWith('delete-')&&!await allowDiscard())return;
     if(a==='confirm-delete-note'){
       flush();
       if(database?.dirty||session&&!navigator.onLine){toast('Дождитесь синхронизации перед удалением.');return;}
@@ -1205,7 +1247,7 @@ const LEGACY='lad-theory-personal-v1';
   document.getElementById('import-input').addEventListener('change',async function(e){
     var file=e.target.files[0];e.target.value='';if(!file)return;
     try{if(file.size>10*1024*1024)throw new Error('Выбери JSON-файл меньше 10 МБ.');var parsed=JSON.parse(await file.text());previewImport(parsed);}
-    catch(err){toast(err.message||'Не удалось прочитать резервную копию.');}
+    catch{notify('Не удалось прочитать резервную копию. Проверьте формат JSON и содержимое файла.','error');}
   });
   document.addEventListener('keydown',function(e){
     if(!ready)return;
@@ -1217,13 +1259,24 @@ const LEGACY='lad-theory-personal-v1';
     state=emptyState();ui.noteId=null;ui.subjectId=null;importCandidate=null;
   });
   window.addEventListener('beforeunload',e=>{flush();if(session&&database?.dirty||composer?.hasOversize()||editorConflict){e.preventDefault();e.returnValue='';}});
+  modalBody.addEventListener('invalid',event=>{
+    const field=event.target;if(!field.matches('input,select,textarea'))return;
+    event.preventDefault();const label=field.closest('label');if(!label)return;
+    let error=label.querySelector('.input-error');
+    if(!error){error=document.createElement('small');error.className='input-error';error.id='invalid-'+field.name;label.append(error);}
+    error.textContent=field.validity.valueMissing?'Заполните это поле.':field.validationMessage;
+    field.setAttribute('aria-invalid','true');field.setAttribute('aria-describedby',error.id);
+    if(field===field.form?.querySelector(':invalid'))field.focus();
+  },true);
+  modalBody.addEventListener('input',event=>{const f=event.target;if(f.validity?.valid&&f.hasAttribute('aria-invalid')){
+    f.closest('label')?.querySelector('.input-error')?.remove();f.removeAttribute('aria-invalid');f.removeAttribute('aria-describedby');}});
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
   async function startCabinet(){
   if(session){
-    const updateStatus=(text,info)=>{if(info?.failed&&!cloudInfo.failed)toast(info.error||text);cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
+    const updateStatus=(text,info)=>{const banner=document.getElementById('connection-status');banner.hidden=!(info?.failed||!navigator.onLine||info?.pending&&!navigator.onLine);banner.textContent=info?.error||(!navigator.onLine?'Офлайн · изменения ожидают подключения':'');if(info?.failed&&!cloudInfo.failed)notify(info.error||text,'error',{label:'Повторить',run:()=>database?.retry()});cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
       if(draftKey&&text==='Сохранено в облаке'&&!saveTimer&&database&&!database.dirty){try{const raw=localStorage.getItem(draftKey);if(raw){const draft=JSON.parse(raw);const n=state.notes.find(n=>n.id===draft.id);if(n&&comparable(n)===comparable(draft))localStorage.removeItem(draftKey);}}catch{}}
       document.querySelector('#sidebar-storage-status').textContent=text;document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
-    try{database=await connect(session,state,()=>{if(!ready)return;
+    try{document.querySelector('#entry-status').classList.add('loading-state');database=await connect(session,state,()=>{if(!ready)return;
       if(ui.view!=='notes'||ui.preview||!ui.noteId){render();return;}
       const n=state.notes.find(row=>row.id===ui.noteId);
       if(!n){showNoteConflict();return;}
@@ -1234,8 +1287,8 @@ const LEGACY='lad-theory-personal-v1';
       }
       const list=document.getElementById('note-list-items');if(list)list.innerHTML=noteListMarkup();
       showNoteConflict();renderNav();},updateStatus);}
-    catch{
-      document.querySelector('#entry-status').textContent='Не удалось открыть данные кабинета. Проверьте подключение и попробуйте снова.';
+    catch(error){
+      document.querySelector('#entry-status').classList.remove('loading-state');document.querySelector('#entry-status').textContent='Не удалось открыть кабинет. '+firebaseMessage(error);
       document.querySelector('#entry-actions').hidden=false;
       document.querySelector('#cloud-entry-options').hidden=true;
       const retry=document.querySelector('#local-entry');
@@ -1253,7 +1306,7 @@ const LEGACY='lad-theory-personal-v1';
     document.querySelector('.profile-text b').textContent=session.user.displayName||'Мой профиль';
     document.querySelectorAll('.profile .avatar,.top-avatar').forEach(target=>paintAvatar(target,session.user));
   }
-  if(session)restoreDraft();
+  if(session)await restoreDraft();
   ready=true;document.body.classList.remove('locked');document.querySelector('#entry').hidden=true;
   render();
   }

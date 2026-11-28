@@ -1,3 +1,4 @@
+import {decision,confirmAction} from './feedback.js';
 import {bodyBytes,bodyLimit,cleanHtml,colors,decodeBody,encodeBody,escape,makeBlock,plainBody,safeLink,uid} from './note-content.js';
 import {bindStaff,renderStaff,staffControls} from './note-staff.js';
 
@@ -264,7 +265,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     const next=blocks.slice();next.splice(index<0?next.length:index+1,0,block);
     if(save(next,{rebuild:true}))surface.querySelector('[data-block="'+block.id+'"]')?.scrollIntoView({block:'nearest'});
   }
-  function contextual(cmd,target){
+  async function contextual(cmd,target){
     const id=target.closest('[data-block]')?.dataset.block;
     const index=blocks.findIndex(b=>b.id===id);
     if(index<0)return;
@@ -278,9 +279,9 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     else if(block.type==='table'){
       const rows=block.rows.map(row=>row.slice());
       if(cmd==='row+'&&rows.length<30)rows.push(rows[0].map(()=>''));
-      if(cmd==='row-'&&rows.length>1){if(rows.at(-1).some(Boolean)&&!confirm('Удалить последнюю строку с текстом?'))return;rows.pop();}
+      if(cmd==='row-'&&rows.length>1){if(rows.at(-1).some(Boolean)&&!await confirmAction('Удалить последнюю строку с текстом?'))return;rows.pop();}
       if(cmd==='col+'&&rows[0].length<12)rows.forEach(row=>row.push(''));
-      if(cmd==='col-'&&rows[0].length>1){if(rows.some(row=>row.at(-1))&&!confirm('Удалить последний столбец с текстом?'))return;rows.forEach(row=>row.pop());}
+      if(cmd==='col-'&&rows[0].length>1){if(rows.some(row=>row.at(-1))&&!await confirmAction('Удалить последний столбец с текстом?'))return;rows.forEach(row=>row.pop());}
       next[index]={...block,rows};
     }else if(block.type==='check'){
       const items=block.items.slice();
@@ -292,7 +293,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     save(next,{rebuild:true});
   }
   const elementFor=range=>range.startContainer.nodeType===1?range.startContainer:range.startContainer.parentElement;
-  function format(cmd){
+  async function format(cmd){
     if(cmd==='undo'||cmd==='redo'){moveHistory(cmd==='redo');return;}
     if(cmd.startsWith('block:')){addBlock(cmd.slice(6));return;}
     const range=activeRange();
@@ -342,7 +343,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
       else{
         const wrapper=document.createElement(name==='color'||name==='highlight'?'span':name==='link'?'a':name);
         if(name==='link'){
-          const value=prompt('Адрес ссылки','https://');
+          const value=await decision('Адрес ссылки',{title:'Добавить ссылку',input:'https://',accept:'Вставить'});
           const href=safeLink(value);
           if(!href){if(value)notify('Укажите ссылку HTTP, HTTPS или mailto.');return;}
           wrapper.href=href;

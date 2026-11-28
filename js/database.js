@@ -1,3 +1,4 @@
+import {firebaseMessage} from './feedback.js';
 import {sdk} from './auth.js';
 import {groups,normalize,emptyState,comparable} from './migration.js';
 export async function connect(session,state,onChange,status){
@@ -13,8 +14,7 @@ export async function connect(session,state,onChange,status){
  let closed=false,lastSaved=null,validationError=false,imports=0;
  const diagnostics=()=>({lastSaved,pending:pending.size>0||serverPending.size>0||imports>0,
    failed:errors.size>0||validationError,
-   error:validationError?'Проверьте заполнение полей.':Array.from(errors.values()).some(error=>error.code==='permission-denied')?
-     'Сервер отклонил запись. Скачайте копию, если ошибка повторяется.':errors.size?'Не удалось отправить изменения. Проверьте подключение.':''});
+   error:validationError?'Проверьте заполнение полей.':errors.size?firebaseMessage(errors.values().next().value):''});
  function report(){
    if(closed)return;
    const info=diagnostics();

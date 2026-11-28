@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#7464d2">
-  <meta name="description" content="Лад — личный кабинет для музыкальных конспектов, предметов, расписания и домашних заданий. Интерактивный локальный прототип.">
+  <meta name="description" content="Лад — личный кабинет для музыкальных конспектов, предметов, расписания и домашних заданий. ">
+  <script src="./js/appearance.js"></script>
   <title>Лад — кабинет теоретика</title>
   <link rel="stylesheet" href="./css/main.css"><link rel="stylesheet" href="./css/journal.css"><link rel="stylesheet" href="./css/notes.css">
+  <link rel="stylesheet" href="./css/appearance.css">
 </head>
 <body class="locked">
   <svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -51,10 +53,11 @@
     <div class="topbar-left"><button class="mobile-brand" data-action="navigate" data-view="today" aria-label="Лад — на главную"><span class="brand-mark"><svg class="icon"><use href="#i-music"/></svg></span>Лад</button><span class="topbar-title">Моё пространство</span><span class="topbar-divider">/</span><span class="topbar-title" id="topbar-section">Сегодня</span><span class="storage-indicator"><strong id="top-storage-mode">Локальный кабинет</strong><small id="top-storage-status" role="status">Записи в этом браузере</small></span></div>
     <div class="topbar-actions"><button class="search-trigger" data-action="search" aria-label="Поиск по заметкам, предметам и заданиям"><svg class="icon sm"><use href="#i-search"/></svg><span>Найти в кабинете</span><kbd class="key">Ctrl K</kbd></button><button class="button primary topbar-create" data-action="create"><svg class="icon sm"><use href="#i-plus"/></svg>Создать</button><button class="avatar top-avatar" data-action="settings" aria-label="Настройки и сохранение данных">Л</button></div>
   </header>
-  <main class="main" id="main"></main>
+  <div hidden role="status" id="connection-status"></div><main class="main" id="main"></main>
   <nav class="bottom-nav" id="mobile-nav" aria-label="Главная навигация на телефоне"></nav>
   <button class="mobile-add" data-action="create" aria-label="Быстрое создание записи"><svg class="icon"><use href="#i-plus"/></svg></button>
   <dialog id="modal" aria-labelledby="modal-title"><div class="modal-header"><h2 id="modal-title"></h2><button class="icon-button" data-action="close-modal" aria-label="Закрыть окно"><svg class="icon"><use href="#i-close"/></svg></button></div><div class="modal-body" id="modal-body"></div></dialog>
+  <dialog id="decision" aria-labelledby="decision-title"></dialog>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <input id="import-input" type="file" accept=".json,application/json" hidden>
   <section id="entry" class="surface" aria-labelledby="entry-title">
@@ -77,7 +80,7 @@
     </div>
     <p class="entry-privacy"><svg class="icon sm" aria-hidden="true"><use href="#i-lock"/></svg> Личное защищённое пространство</p>
   </section>
-  <script type="module" src="./js/app.js"></script>
+  <script type="module" src="./js/app.js?v=appearance-1"></script>
 <script>if(location.protocol==="file:"){document.getElementById("entry-actions").hidden=false;document.getElementById("cloud-entry-options").hidden=true;document.querySelector("#entry [role=status]").textContent="Для работы кабинета откройте localhost по инструкции README. Здесь можно скачать старые записи.";document.getElementById("local-entry").textContent="Скачать прежний JSON";document.getElementById("local-entry").onclick=function(){var data=localStorage.getItem("lad-theory-personal-v1");if(!data){alert("На этом адресе старые записи не найдены.");return;}var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download="lad-backup-v1.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);};}</script>
 </body>
 </html>

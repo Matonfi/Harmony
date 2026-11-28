@@ -15,7 +15,7 @@
   top: 88px;
   min-width: 0;
   border-radius: var(--radius) 0 0 var(--radius);
-  background: #faf9fd;
+  background: var(--paper);
 }
 .note-list-head,.notebook-top,.notebook-meta,.notebook-foot {
   display: flex;
@@ -101,11 +101,11 @@
 .block-menu[open] { z-index: 4; }
 .block-menu .fold-trigger { border-color: transparent; }
 .rich-note { min-height: 30px; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 0; font-family: 'Lad Music',Inter,'Segoe UI',sans-serif; font-size: 1.04rem; line-height: 1.68; border-radius: 4px; }
-.rich-note:focus-visible { outline: 1px solid #a99be2; outline-offset: 3px; }
+.rich-note:focus-visible { outline: 1px solid var(--line); outline-offset: 3px; }
 .rich-note p { margin: 0 0 .42em; }
 .rich-note :is(h1,h2,h3) { margin: .2em 0 .35em; line-height: 1.28; }
 .rich-note ul,.rich-note ol { padding-inline-start: 1.5em; margin: 0; }
-.rich-note blockquote,.note-block-quote { border-inline-start: 3px solid #d7cef4; padding-inline-start: 12px; margin: 0; color: var(--text-secondary); }
+.rich-note blockquote,.note-block-quote { border-inline-start: 3px solid var(--line); padding-inline-start: 12px; margin: 0; color: var(--text-secondary); }
 .note-block-quote .rich-note blockquote { border: 0; padding-inline-start: 0; }
 .note-block-callout { border-radius: 10px; padding: 8px 42px 8px 12px; background: var(--lavender); color: var(--purple-dark); }
 .note-block-rule hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-5) 0; }
@@ -127,7 +127,7 @@
 .staff-fields .staff-check { display: flex; align-items: center; gap: 6px; }
 .staff-rhythm { font-size: .8rem; }
 .staff-reading-caption { color: var(--text-secondary); margin: 4px 0; }
-.note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: #fff3d8; color: #714705; }
+.note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: var(--lavender); color: #714705; }
 .note-warning button { margin: 4px; }
 .composer-count { margin-block: 12px 3px; }
 .note-templates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,192px),1fr)); gap: 8px; margin-bottom: 12px; }
@@ -177,14 +177,14 @@ lad-fold:not(.composer-menu) > .fold-trigger { width:100%; }
 lad-fold:not(.composer-menu) > .fold-trigger::after { content:''; flex:none; width:8px; height:8px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); margin:0 4px; color:var(--purple); transition:transform .18s }
 lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transform:rotate(225deg) }
 .fold-trigger:hover,.fold-trigger:focus-visible { background:var(--lavender); color:var(--purple-dark) }
-.diagnostics > .fold-trigger { background:#f7f6fc; padding:12px 16px }
-.diagnostics dl { margin:12px 0 0; padding:8px 16px; background:#fbfafd; border-radius:12px; align-items:baseline }
+.diagnostics > .fold-trigger { background:var(--paper); padding:12px 16px }
+.diagnostics dl { margin:12px 0 0; padding:8px 16px; background:var(--paper); border-radius:12px; align-items:baseline }
 .diagnostics :is(dt,dd) { padding-block:5px; overflow-wrap:anywhere }
 .calendar-selection,.weekday-choices { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
-.calendar-selection input,.music-picker :is(input,select) { min-height:42px; padding:7px 12px; max-width:100%; border:1px solid var(--line); border-radius:10px; background:white; color:var(--ink); font:inherit }
+.calendar-selection input,.music-picker :is(input,select) { min-height:42px; padding:7px 12px; max-width:100%; border:1px solid var(--line); border-radius:10px; background:var(--paper); color:var(--ink); font:inherit }
 .calendar-selection output,.plan-preview { color:var(--purple-dark); font-size:.9rem }
 .plan-preview { display:block; padding:12px 16px; border-radius:10px; background:var(--lavender) }
-.weekday-choices label { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding-inline:8px; border-radius:8px; background:#f7f6fc }
+.weekday-choices label { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding-inline:8px; border-radius:8px; background:var(--paper) }
 .month-cell.chosen-date,.week-day-header.chosen-date { box-shadow:inset 0 0 0 2px var(--purple); background:var(--lavender) }
 .month-cell,.week-day-header { user-select:none }
 #calendar-bulk-form [hidden] { display:none!important }
@@ -192,12 +192,12 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
 .composer-blocks:has([contenteditable=true]) { min-height:240px; align-content:start; cursor:text }
 .note-block:only-child .rich-note[contenteditable=true] { min-height:235px; max-width:none }
 .rich-note[data-empty=true] { position:relative }
-.rich-note[data-empty=true]::before { content:attr(data-placeholder); position:absolute; pointer-events:none; color:#777489 }
-.composer-tools { background:#fff; box-shadow:0 4px 10px #25243609; isolation:isolate }
+.rich-note[data-empty=true]::before { content:attr(data-placeholder); position:absolute; pointer-events:none; color:var(--muted) }
+.composer-tools { background:var(--paper); box-shadow:0 4px 10px #25243609; isolation:isolate }
 .composer-tools > button { display:grid; place-items:center }
 .composer-tools > :is([data-format=strong],[data-format=undo]) { margin-inline-start:4px }
 .music-panel { position:relative }
-.music-picker { position:absolute; z-index:12; inset-inline-start:0; width:min(390px,100%); max-height:min(420px,55dvh); overflow:auto; overscroll-behavior:contain; display:grid; gap:8px; padding:16px; border:1px solid var(--line); background:white; box-shadow:var(--shadow); border-radius:16px }
+.music-picker { position:absolute; z-index:12; inset-inline-start:0; width:min(390px,100%); max-height:min(420px,55dvh); overflow:auto; overscroll-behavior:contain; display:grid; gap:8px; padding:16px; border:1px solid var(--line); background:var(--paper); box-shadow:var(--shadow); border-radius:16px }
 .music-picker header,.symbol-entry,.symbol-entry [data-symbol] { display:flex; align-items:center; gap:12px; justify-content:space-between }
 .music-picker button { border:0; background:transparent; color:var(--purple-dark); min-height:42px; padding:6px 10px; border-radius:8px; cursor:pointer }
 .music-picker button:hover { background:var(--lavender) }
@@ -277,12 +277,12 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
 .block-menu [data-format]:is(:hover,:focus-visible) { background: var(--lavender); }
 .block-menu [data-format]:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
 .block-menu [data-format=remove] { color: #a43042; margin-top: 3px; }
-.block-menu [data-format=remove]:is(:hover,:focus-visible) { background: #fff0f2; }
+.block-menu [data-format=remove]:is(:hover,:focus-visible) { background: var(--lavender); }
 @media (pointer: coarse) { .block-menu [data-format] { min-height: 44px; } }
 
 .composer-tools .music-panel[open] > .music-picker {
   grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; margin:0;
-  border:1px solid var(--line); border-radius:14px; background:white; color:var(--ink);
+  border:1px solid var(--line); border-radius:14px; background:var(--paper); color:var(--ink);
 }
 .music-picker .music-quick { margin:0; display:flex; flex-wrap:nowrap; overflow-x:auto; }
 .music-picker .music-quick button { flex:none; min-width:28px; padding:4px; }
