@@ -78,6 +78,19 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     const trigger=picker.querySelector('.fold-trigger');
     trigger.textContent='♫';trigger.title='Музыкальные символы';trigger.setAttribute('aria-label',trigger.title);
     picker.classList.add('composer-menu');
+    const panel=picker.querySelector('.music-picker');
+    panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Музыкальная клавиатура');
+    if(typeof panel.showPopover==='function'){
+      panel.setAttribute('popover','manual');
+      new MutationObserver(()=>{
+        if(!picker.isConnected)return;
+        if(!picker.hasAttribute('open')){panel.hidePopover();return;}
+        const anchor=trigger.getBoundingClientRect();
+        panel.style.setProperty('--picker-right',Math.max(8,innerWidth-anchor.right)+'px');
+        panel.style.setProperty('--picker-top',Math.max(8,Math.min(anchor.bottom+5,innerHeight-310))+'px');
+        panel.showPopover();
+      }).observe(picker,{attributes:true,attributeFilter:['open']});
+    }
     tools.append(root.querySelector('.composer-blocks + .composer-menu'),picker,outline);
     const find=outline.querySelector('.fold-trigger');find.textContent='Поиск';find.title='Поиск и оглавление';
     for(const b of tools.querySelectorAll('.fold-trigger'))if(!b.title)b.title=b.textContent;
@@ -224,7 +237,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
       focusEnd(first);
     }
     if(!selection||!active.contains(selection.commonAncestorContainer))focusEnd(active);
-    else{active.focus({preventScroll:true});restore(selection);}
+    else{const saved=selection.cloneRange();active.focus({preventScroll:true});restore(saved);}
     return selection?.cloneRange();
   }
   function writeRich(element,typing=false){

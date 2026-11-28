@@ -279,3 +279,22 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
 .block-menu [data-format=remove] { color: #a43042; margin-top: 3px; }
 .block-menu [data-format=remove]:is(:hover,:focus-visible) { background: #fff0f2; }
 @media (pointer: coarse) { .block-menu [data-format] { min-height: 44px; } }
+
+.composer-tools .music-panel[open] > .music-picker {
+  grid-template-columns:minmax(0,1fr); gap:8px; padding:12px; margin:0;
+  border:1px solid var(--line); border-radius:14px; background:white; color:var(--ink);
+}
+.music-picker .music-quick { margin:0; display:flex; flex-wrap:nowrap; overflow-x:auto; }
+.music-picker .music-quick button { flex:none; min-width:28px; padding:4px; }
+.music-picker .symbol-favorites { overflow:auto; min-height:0; }
+@media(min-width:781px){
+ .composer-tools .music-panel[open] > .music-picker[popover] {
+   position:fixed; inset:var(--picker-top) var(--picker-right) auto auto; width:310px; max-height:min(340px,55dvh);
+ }
+}
+@media(max-width:780px){
+ .composer-tools .music-panel[open] > .music-picker {
+   position:fixed; inset:auto 0 0; width:100%; max-width:100%; max-height:58dvh;
+   box-sizing:border-box; border-radius:20px 20px 0 0; padding:12px 16px max(12px,env(safe-area-inset-bottom));
+ }
+}
