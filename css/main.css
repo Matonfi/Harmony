@@ -31,7 +31,8 @@
 .nav-item,.side-subject {width: 100%; min-height: 38px; font-size: var(--type-control); color: var(--muted);}
 .nav-item[aria-current=page],.side-subject.active {background: var(--lavender); color: var(--purple-dark); font-weight: 600;}
 :is(.nav-item,.side-subject,.sidebar-sync,.profile):hover:not([aria-current=page],.active) {background: var(--surface-hover);color: var(--ink);}
-.nav-count {margin-inline-start: auto;}
+.nav-count {margin-inline-start: auto; min-inline-size: 24px; justify-content: center;}
+.nav-item[aria-current=page] .nav-count {background: var(--purple); color: var(--on-accent);}
 .sidebar-heading {justify-content: space-between; padding-inline-start: var(--space-2);}
 .sidebar-heading span {font-size: var(--type-caption);}
 .sidebar-subjects {min-height: 0; overflow: auto; scrollbar-width: thin; padding: 2px;}
