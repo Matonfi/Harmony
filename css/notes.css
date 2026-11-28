@@ -1,0 +1,170 @@
+@font-face {
+  font-family: 'Lad Music';
+  src: url('../assets/NotoMusic-Regular.ttf') format('truetype');
+  font-display: swap;
+  unicode-range: U+2669-266F,U+1D100-1D1FF;
+}
+/* Notes use the same surfaces and lavender accents as the rest of the cabinet. */
+.notebook-layout {
+  grid-template-columns: minmax(210px, 270px) minmax(0, 1fr);
+  overflow: visible;
+  align-items: start;
+}
+.notebook-layout .notes-sidebar {
+  position: sticky;
+  top: 88px;
+  min-width: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: #faf9fd;
+}
+.note-list-head,.notebook-top,.notebook-meta,.notebook-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.note-list-head { justify-content: space-between; margin-bottom: var(--space-4); }
+.note-list-head h1 { font-size: 1.3rem; margin: 0; }
+.note-list-fields { display: grid; gap: var(--space-2); margin-block: var(--space-3); }
+.note-list-fields label { display: grid; gap: 2px; font-size: .75rem; color: var(--text-secondary); }
+.note-list-fields select,.notebook-meta :is(select,input) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.note-list-items { max-height: 62dvh; overflow: auto; scrollbar-width: thin; }
+.note-list-subject { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.note-list-button h3 { overflow-wrap: anywhere; }
+.note-list-button p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.notebook-editor { min-width: 0; width: 100%; border: 0; overflow: visible; border-radius: 0 var(--radius) var(--radius) 0; background: var(--paper); }
+.notebook-head,.notebook-foot,#note-composer { padding-inline: clamp(14px,3vw,36px); }
+.notebook-head { padding-block: var(--space-4); }
+.notebook-top { margin-bottom: var(--space-4); flex-wrap: wrap; }
+.notebook-top-spacer { flex: 1; }
+.notebook-title {
+  width: 100%;
+  margin: 0 0 var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: inherit;
+  font-size: clamp(1.75rem,2.5vw,2.1rem);
+  font-weight: 700;
+  line-height: 1.22;
+  padding: 2px 0 3px;
+  border-radius: 4px;
+  resize: none;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.notebook-title:focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
+.notebook-meta { flex-wrap: wrap; font-size: .86rem; color: var(--text-secondary); }
+.note-updated { font-size: .78rem; }
+.notebook-foot { justify-content: space-between; flex-wrap: wrap; padding-block: var(--space-4); border-top: 1px solid var(--line); margin-top: var(--space-4); }
+.composer-tools { position: sticky; z-index: 5; top: 69px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-block: 1px solid var(--line); background: var(--paper); }
+.composer-tools button,.composer-menu summary,.music-quick button,.symbol-grid button,.table-tools button,.note-check button {
+  color: var(--ink);
+  min-height: 38px;
+  min-width: 38px;
+  padding: 6px 9px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: center;
+  cursor: pointer;
+}
+.composer-menu { position: relative; width: fit-content; }
+.composer-menu summary { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
+.composer-menu summary::-webkit-details-marker { display: none; }
+.composer-menu[open] > div { position: absolute; z-index: 7; inset-inline-start: 0; width: max-content; max-width: min(240px, 75vw); display: grid; gap: 4px; padding: 7px; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); background: var(--paper); }
+.composer-menu[open] > div > button { width: 100%; text-align: start; justify-content: start; }
+.note-actions[open] > div,.block-menu[open] > div { inset-inline: auto 0; }
+.composer-tools button:hover,.composer-tools button[aria-pressed=true],.composer-menu summary:hover,.music-quick button:hover,.symbol-grid button:hover { background: var(--lavender); color: var(--purple-dark); }
+.color-palette { display: flex; flex-wrap: wrap; gap: 3px; }
+.color-palette button span { display: block; background: var(--swatch); width: 16px; height: 16px; border-radius: 50%; margin: auto; }
+.music-quick,.symbol-grid,.table-tools,.staff-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.music-quick { margin-block: var(--space-3); padding: 6px; border-radius: 10px; background: var(--lavender); }
+.music-quick button,.symbol-grid button { color: var(--purple-dark); font: 600 1.06rem/1.2 'Lad Music','Segoe UI Symbol',serif; }
+.music-panel,.note-outline { margin-block: var(--space-3); color: var(--text-secondary); }
+.music-panel summary,.note-outline summary,.staff-settings summary { cursor: pointer; width: fit-content; }
+.music-panel h4,.note-outline label { margin: var(--space-3) 0 var(--space-2); }
+.note-outline-items { display: grid; justify-items: start; gap: 4px; }
+.note-outline-items button { text-align: start; overflow-wrap: anywhere; }
+.composer-blocks { display: grid; gap: 8px; margin: var(--space-4) 0; }
+.note-block { position: relative; min-width: 0; padding-inline-end: 40px; }
+.block-menu { position: absolute; inset-inline-end: 0; top: 2px; z-index: 2; }
+.block-menu[open] { z-index: 4; }
+.block-menu summary { border-color: transparent; }
+.rich-note { min-height: 30px; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 0; font-family: 'Lad Music',Inter,'Segoe UI',sans-serif; font-size: 1.04rem; line-height: 1.68; border-radius: 4px; }
+.rich-note:focus-visible { outline: 1px solid #a99be2; outline-offset: 3px; }
+.rich-note p { margin: 0 0 .42em; }
+.rich-note :is(h1,h2,h3) { margin: .2em 0 .35em; line-height: 1.28; }
+.rich-note ul,.rich-note ol { padding-inline-start: 1.5em; margin: 0; }
+.rich-note blockquote,.note-block-quote { border-inline-start: 3px solid #d7cef4; padding-inline-start: 12px; margin: 0; color: var(--text-secondary); }
+.note-block-quote .rich-note blockquote { border: 0; padding-inline-start: 0; }
+.note-block-callout { border-radius: 10px; padding: 8px 42px 8px 12px; background: var(--lavender); color: var(--purple-dark); }
+.note-block-rule hr { border: 0; border-top: 1px solid var(--line); margin: var(--space-5) 0; }
+.note-check { display: flex; align-items: center; gap: var(--space-2); margin: 4px 0; }
+.note-check input[type=checkbox] { accent-color: var(--purple-dark); flex: 0 0 auto; }
+.note-check input[type=text] { min-width: 0; flex: 1; }
+.note-check input:checked + span { text-decoration: line-through; color: var(--text-secondary); }
+.note-table-scroll,.staff-output { overflow-x: auto; max-width: 100%; border-radius: 8px; }
+.note-table-scroll table { border-collapse: collapse; width: 100%; }
+.note-table-scroll td { border: 1px solid var(--line); padding: 4px; min-width: 92px; }
+.note-table-scroll textarea,.note-check input[type=text],.staff-fields :is(select,input:not([type=checkbox])),.staff-caption input { width: 100%; max-width: 100%; min-height: 38px; border: 1px solid var(--interactive-border); border-radius: 7px; padding: 4px 7px; color: var(--ink); background: var(--paper); }
+.note-table-scroll textarea { resize: vertical; min-width: 78px; }
+.table-tools,.staff-actions { margin-block: 8px; }
+.note-block-staff { border: 1px solid var(--line); border-radius: 12px; padding: 12px 40px 12px 12px; }
+.staff-output .music-staff { display: block; max-width: none; }
+.staff-note-controls + .staff-actions { margin-top: 10px; }
+.staff-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(124px,1fr)); gap: 8px; margin-block: 8px; }
+.staff-fields label,.staff-caption { min-width: 0; display: grid; gap: 4px; font-size: .82rem; }
+.staff-fields .staff-check { display: flex; align-items: center; gap: 6px; }
+.staff-rhythm { font-size: .8rem; }
+.staff-reading-caption { color: var(--text-secondary); margin: 4px 0; }
+.note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: #fff3d8; color: #714705; }
+.note-warning button { margin: 4px; }
+.composer-count { margin-block: 12px 3px; }
+.note-templates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,192px),1fr)); gap: 8px; margin-bottom: 12px; }
+@media(max-width: 920px) { .notebook-layout { grid-template-columns:minmax(190px,225px) minmax(0,1fr); } }
+@media(max-width: 680px) {
+  .notebook-layout { display: block; min-height: auto; }
+  .notebook-layout .notes-sidebar { position: static; border: 0; border-radius: var(--radius); }
+  .notebook-layout.has-selection .notes-sidebar { display: none; }
+  .notebook-layout:not(.has-selection) .editor { display: none; }
+  .note-list-items { max-height: min(65dvh, 720px); }
+  .notebook-editor { border-radius: var(--radius); }
+  .notebook-top { gap: 6px; }
+  .notebook-top .mobile-back { display: inline-flex; }
+  .notebook-top-spacer { display: none; }
+  .composer-tools { top: 57px; z-index: 8; }
+  .composer-tools button,.composer-menu summary,.music-quick button,.symbol-grid button { min-height: 44px; }
+  .composer-tools button { min-width: 40px; padding-inline: 6px; }
+  .composer-tools .composer-menu:nth-of-type(3)[open] > div { inset-inline: auto 0; }
+  .note-block { padding-inline-end: 31px; }
+  .block-menu summary { min-width: 30px; padding-inline: 4px; }
+  .note-block-staff { padding-inline-start: 7px; padding-inline-end: 31px; }
+  .staff-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .staff-fields input,.note-check input[type=text],.note-table-scroll textarea,.notebook-meta :is(select,input) { font-size: 16px; }
+}
+@media(max-width:390px) {
+  .notebook-top #save-status { order: 5; width: 100%; }
+  .composer-tools .composer-menu:nth-of-type(2)[open] > div { inset-inline: auto 0; }
+}
+@media(prefers-reduced-motion:no-preference) {
+ .composer-tools button,.music-quick button,.composer-menu summary { transition: background-color 180ms,color 180ms; }
+}
+@media print {
+  body.print-note { background: white; }
+  body.print-note :is(.sidebar,.topbar,.bottom-nav,.mobile-add,.page-footnote,.notes-sidebar,.note-outline,.note-warning,.composer-count,.print-hide,#toast) { display:none!important; }
+  body.print-note:not(.locked) .main { margin:0; padding:0; }
+  body.print-note .notebook-layout { display:block; border:0; }
+  body.print-note .notebook-editor,body.print-note .staff-output { overflow:visible; }
+  body.print-note .staff-output .music-staff { width:100%; height:auto; }
+  body.print-note .note-block { break-inside:avoid; }
+}

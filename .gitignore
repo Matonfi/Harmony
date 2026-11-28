@@ -19,3 +19,12 @@
 !/js/journal.js
 !/js/journal-forms.js
 !/js/migration.js
+!/js/note-content.js
+!/js/note-editor.js
+!/js/note-staff.js
+!/js/music-glyphs.js
+!/css/notes.css
+!/assets/
+/assets/*
+!/assets/NotoMusic-Regular.ttf
+!/assets/NotoMusic-OFL.txt

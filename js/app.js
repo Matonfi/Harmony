@@ -5,9 +5,13 @@ import {journal,attention,preferences} from './journal.js';
 import {journalForms} from './journal-forms.js';
 import {enter,paintAvatar} from './auth.js';
 import {connect} from './database.js';
+import {blocksFor,encodeBody,markdownBody,noteHasStaff,plainBody,templates} from './note-content.js';
+import {downloadNote,mountNote} from './note-editor.js';
 const session=await enter();
 let database=null, ready=false, cloudStatus='Подключение…', lowOnly=false;
 let cloudInfo={lastSaved:null,pending:false,failed:false};
+let composer,editorBody,noteScroll=0,noteSort='updatedAt',editorConflict=null;
+const noteHistory=new Map(),noteIndex=new WeakMap();
 let agendaDate, calendarSection='calendar', attendancePeriod;
 const LEGACY='lad-theory-personal-v1';
   var STORAGE_KEY = 'lad-theory-personal-v2';
@@ -56,8 +60,13 @@ const LEGACY='lad-theory-personal-v1';
   function subjectColor(id){var s=subject(id);return s?s.color:'#9b87ae';}
   function colorAttr(id){return 'style="--subject-color:'+subjectColor(id)+'"';}
   function subjectPill(id){return '<span class="chip" '+colorAttr(id)+'>'+esc(subjectName(id))+'</span>';}
-  function noteSummary(note){return note.body.replace(/^[#>*-]+\s*/gm,'').replace(/\*\*/g,'').replace(/\n/g,' ').slice(0,180);}
-  function wordCount(text){return text.trim()?text.trim().split(/\s+/).length:0;}
+  function noteInfo(note){
+    const prior=noteIndex.get(note);
+    if(prior?.body===note.body)return prior;
+    const info={body:note.body,text:plainBody(note.body),staff:noteHasStaff(note.body)};
+    noteIndex.set(note,info);return info;
+  }
+  function noteSummary(note){return noteInfo(note).text.replace(/\s+/g,' ').slice(0,180);}
   function updatedLabel(note){var key=D.dateKey(new Date(note.updatedAt));return key===todayKey()?'Сегодня':dateLabel(key,{day:'numeric',month:'short'});}
   function footer(){return '<footer class="page-footnote"><span>'+icon('lock','sm')+(session?'Личное пространство · Firestore':'Локальный режим · данные в этом браузере')+'</span><span>Лад / кабинет теоретика</span></footer>';}
   function empty(title,body,button,small){return '<div class="empty'+(small?' small-empty':'')+'"><div class="empty-icon">'+icon('note')+'</div><h3>'+esc(title)+'</h3><p>'+esc(body)+'</p>'+(button||'')+'</div>';}
@@ -94,7 +103,11 @@ const LEGACY='lad-theory-personal-v1';
     document.body.classList.toggle('editing-note',ui.view==='notes'&&!!ui.noteId);
     renderNav();
     var content=ui.view==='today'?renderToday():ui.view==='subjects'?renderSubjects():ui.view==='subject'?renderSubject():ui.view==='notes'?renderNotes():ui.view==='journal'?journal(state,todayKey(),lowOnly):renderCalendar();
+    const previousList=document.getElementById('note-list-items');
+    if(previousList?.offsetHeight)noteScroll=previousList.scrollTop;
     main.innerHTML=warn()+content+footer();
+    composer=null;
+    if(ui.view==='notes')attachComposer();
     var titleInput=document.getElementById('note-title');
     if(titleInput){titleInput.style.height='auto';titleInput.style.height=titleInput.scrollHeight+'px';}
     document.title=(ui.view==='subject'?subjectName(ui.subjectId):document.getElementById('topbar-section').textContent)+' — Лад';
@@ -212,33 +225,102 @@ const LEGACY='lad-theory-personal-v1';
     var next=[];for(var i=0;i<7;i++){var key=D.dateKey(D.addDays(new Date(),i));D.eventsOn(state,key).filter(function(e){return e.subjectId===s.id;}).forEach(function(e){next.push(e);});}
     return head+'<div class="stat-grid"><div class="surface stat-card"><div class="small muted">Текущая средняя</div><div class="stat-number">'+badge(avg.mean)+(avg.partial?' · неполные данные':'')+'</div><div class="meta">'+plural(grades.length,'оценка','оценки','оценок')+' по работам</div></div><div class="surface stat-card"><div class="small muted">Мои записи</div><div class="stat-number">'+notes.length+'</div><div class="meta">Конспекты и мысли</div></div><div class="surface stat-card"><div class="small muted">Нужно сделать</div><div class="stat-number">'+tasks.filter(function(t){return !t.done;}).length+'</div><div class="meta">Домашние задания</div></div></div><div class="subject-overview"><div><section class="surface padded"><div class="section-heading"><h2>Последние заметки</h2>'+ibtn('Новая заметка по предмету','new-note','plus','data-subject="'+esc(s.id)+'"')+'</div>'+(notes.length?noteRows(notes.slice(0,4)):empty('Чистая страница','Добавь конспект занятия.',null,true))+'</section><section class="surface" style="margin-top:24px"><div class="task-heading"><div class="section-heading"><h2>Ближайшие задания</h2>'+ibtn('Добавить задание по предмету','new-task','plus','data-subject="'+esc(s.id)+'"')+'</div></div><div class="task-list">'+taskRows(tasks.filter(function(t){return !t.done;}),4)+'</div></section></div><aside><section class="surface padded"><div class="section-heading"><h2>На этой неделе</h2>'+ibtn('Добавить занятие','new-event','plus','data-subject="'+esc(s.id)+'"')+'</div>'+(next.length?next.slice(0,3).map(function(e){return '<div class="meta" style="margin-top:19px">'+dateLabel(e.date,{weekday:'short',day:'numeric',month:'long'})+'</div>'+eventButton(e);}).join(''):empty('Занятий пока нет','Добавь предмет в расписание.',null,true))+'</section></aside></div>';
   }
-  function filteredNotes(){return state.notes.filter(function(n){return (ui.noteFilter!=='pinned'||n.pinned)&&(ui.noteFilter!=='free'||!n.subjectId)&&(ui.noteSubject==='all'||n.subjectId===ui.noteSubject)&&(!ui.noteQuery||(n.title+' '+n.body+' '+subjectName(n.subjectId)).toLocaleLowerCase('ru').includes(ui.noteQuery.toLocaleLowerCase('ru')));}).sort(function(a,b){return Number(b.pinned)-Number(a.pinned)||b.updatedAt.localeCompare(a.updatedAt);});}
-  function noteListMarkup(){
-    var notes=filteredNotes();
-    return notes.length?notes.map(function(n){return '<button class="note-list-button'+(n.id===ui.noteId?' active':'')+'" data-action="open-note-list" data-id="'+esc(n.id)+'"'+(n.id===ui.noteId?' aria-current="true"':'')+'>'+subjectPill(n.subjectId)+'<h3>'+esc(n.title||'Без названия')+'</h3><p>'+esc(noteSummary(n)||'Пока здесь чистый лист')+'</p><div class="meta"><span>'+updatedLabel(n)+'</span>'+(n.pinned?icon('pin','sm'):'')+'</div></button>';}).join(''):empty('Ничего не найдено','Попробуй изменить запрос или фильтр.',null,true);
+  const noteTags={lecture:'Конспект',idea:'Идея',question:'Вопрос'};
+  function filteredNotes(){
+    const query=ui.noteQuery.trim().toLocaleLowerCase('ru');
+    const recent=D.shiftDate(todayKey(),-7);
+    return state.notes.filter(n=>
+      (ui.noteFilter!=='pinned'||n.pinned)&&(ui.noteFilter!=='free'||!n.subjectId)&&
+      (ui.noteFilter!=='subjects'||!!n.subjectId)&&(ui.noteFilter!=='music'||noteInfo(n).staff)&&
+      (ui.noteFilter!=='recent'||D.dateKey(new Date(n.updatedAt))>=recent)&&
+      (ui.noteSubject==='all'||n.subjectId===ui.noteSubject)&&
+      (!query||(n.title+' '+noteInfo(n).text+' '+subjectName(n.subjectId)).toLocaleLowerCase('ru').includes(query))
+    ).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||(noteSort==='title'?a.title.localeCompare(b.title,'ru'):b[noteSort].localeCompare(a[noteSort])));
   }
-  function markdown(text){
-    function inline(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');}
-    var lines=text.split('\n'),html='',inList=false;
-    lines.forEach(function(line){
-      if(/^[-*] /.test(line)){if(!inList){html+='<ul>';inList=true;}html+='<li>'+inline(line.slice(2))+'</li>';return;}
-      if(inList){html+='</ul>';inList=false;}
-      if(/^### /.test(line))html+='<h3>'+inline(line.slice(4))+'</h3>';
-      else if(/^## /.test(line))html+='<h2>'+inline(line.slice(3))+'</h2>';
-      else if(/^# /.test(line))html+='<h2>'+inline(line.slice(2))+'</h2>';
-      else if(/^> /.test(line))html+='<blockquote>'+inline(line.slice(2))+'</blockquote>';
-      else if(line.trim())html+='<p>'+inline(line)+'</p>';
-    });
-    if(inList)html+='</ul>';return html||'<p class="muted">Здесь появится твой конспект. Переключись в режим записи, чтобы начать.</p>';
+  function noteListMarkup(){
+    const notes=filteredNotes();
+    return notes.length?notes.map(n=>'<button class="note-list-button'+(n.id===ui.noteId?' active':'')+
+      '" data-action="open-note-list" data-id="'+esc(n.id)+'"'+(n.id===ui.noteId?' aria-current="true"':'')+'>'+
+      '<span class="note-list-subject">'+subjectPill(n.subjectId)+(n.pinned?icon('pin','sm'):'')+'</span>'+
+      '<h3>'+esc(n.title||'Без названия')+'</h3><p>'+esc(noteSummary(n)||'Пустая заметка')+'</p><div class="meta">'+
+      updatedLabel(n)+' · '+noteTags[n.tag]+(noteInfo(n).staff?' · Ноты':'')+'</div></button>').join(''):
+      empty('Заметок нет','Измените фильтры или создайте новую заметку.',null,true);
+  }
+  function noteActions(note){
+    const attrs='data-id="'+esc(note.id)+'"';
+    return '<details class="composer-menu note-actions print-hide"><summary aria-label="Действия с заметкой">⋯</summary><div>'+
+      btn(note.pinned?'Открепить':'Закрепить','pin-note','',attrs)+btn('Переименовать','note-rename','',attrs)+
+      btn('Дублировать','note-duplicate','',attrs)+btn('Создать задание','note-to-task','',attrs)+
+      btn('Копировать текст','note-copy','',attrs)+btn('Скачать заметку JSON','note-download','',attrs)+btn('Текст в Markdown','note-markdown','',attrs)+
+      btn('Печать / PDF','note-print','',attrs)+(note.subjectId?btn('Открыть предмет','open-subject','', 'data-id="'+esc(note.subjectId)+'"'):'')+
+      btn('Удалить','delete-note','danger',attrs)+'</div></details>';
   }
   function subjectOptions(selected,allowFree){return (allowFree?'<option value="">Без предмета</option>':'')+state.subjects.filter(s=>!s.archived||s.id===selected).map(function(s){return '<option value="'+esc(s.id)+'"'+(selected===s.id?' selected':'')+'>'+esc(s.name)+'</option>';}).join('');}
   function renderNotes(){
-    var n=state.notes.find(function(x){return x.id===ui.noteId;});
-    if(!n&&window.innerWidth>680){n=filteredNotes()[0]||null;ui.noteId=n?n.id:null;}
-    var heading='<div class="page-heading"><div><div class="eyebrow">Личная тетрадь</div><h1>Заметки</h1><p>'+plural(state.notes.length,'запись','записи','записей')+' · для правил, примеров и собственных открытий.</p></div><div class="heading-actions">'+btn('<span class="desktop-label" aria-hidden="true">Новая заметка</span><span class="sr-only">Новая заметка</span>','new-note','primary','','plus')+'</div></div>';
-    var side='<aside class="notes-sidebar" aria-label="Список заметок"><label class="notes-search">'+icon('search','sm')+'<input id="note-search" type="search" placeholder="Найти в заметках" value="'+esc(ui.noteQuery)+'" aria-label="Поиск в заметках"></label><div class="notes-filters">'+[['all','Все'],['pinned','Закреплённые'],['free','Личные']].map(function(x){return '<button class="filter-chip'+(ui.noteFilter===x[0]?' active':'')+'" data-action="note-filter" data-filter="'+x[0]+'" aria-pressed="'+(ui.noteFilter===x[0])+'">'+x[1]+'</button>';}).join('')+'</div><div id="note-list-items">'+noteListMarkup()+'</div></aside>';
-    var editor=n?'<section class="editor" aria-label="Редактор заметки"><div class="editor-top"><div class="editor-links">'+ibtn('К списку заметок','note-back','list','class="mobile-back"')+'<label class="sr-only" for="note-subject">Предмет заметки</label><select class="editor-select" id="note-subject">'+subjectOptions(n.subjectId,true)+'</select></div><div class="editor-actions">'+ibtn(n.pinned?'Открепить заметку':'Закрепить заметку','pin-note','pin','data-id="'+esc(n.id)+'"',n.pinned)+ibtn('Создать задание из заметки','note-to-task','tasks','data-id="'+esc(n.id)+'"')+ibtn('Удалить заметку','delete-note','trash','data-id="'+esc(n.id)+'"')+'</div></div><div class="editor-content"><label class="sr-only" for="note-title">Название заметки</label><textarea id="note-title" class="note-title-input" rows="1" maxlength="180" placeholder="Название заметки">'+esc(n.title)+'</textarea><div class="editor-meta"><span>'+icon('calendar','sm')+' <label class="sr-only" for="note-date">Дата в календаре</label><input id="note-date" class="editor-date" type="date" value="'+esc(n.date||'')+'"></span><span>'+icon('lock','sm')+' Личная запись</span><label class="sr-only" for="note-tag">Тип записи</label><select id="note-tag" class="editor-select" style="padding-block:4px"><option value="lecture"'+(n.tag==='lecture'?' selected':'')+'>Конспект</option><option value="idea"'+(n.tag==='idea'?' selected':'')+'>Идея</option><option value="question"'+(n.tag==='question'?' selected':'')+'>Уточнить</option></select></div><div class="editor-toolbar"><button class="toolbar-button'+(!ui.preview?' active':'')+'" data-action="note-mode" data-mode="edit" aria-pressed="'+(!ui.preview)+'">Запись</button><button class="toolbar-button" data-action="note-mode" data-mode="preview" aria-pressed="'+ui.preview+'">Чтение</button><span class="toolbar-separator"></span><button class="toolbar-button" data-action="insert-markup" data-format="bold" aria-label="Выделить текст жирным"><b>B</b></button><button class="toolbar-button" data-action="insert-markup" data-format="heading" aria-label="Добавить заголовок">H₂</button><button class="toolbar-button" data-action="insert-markup" data-format="list" aria-label="Добавить пункт списка">'+icon('list','sm')+'</button><span class="toolbar-separator"></span><button class="toolbar-button" data-action="insert-markup" data-format="sharp" aria-label="Вставить диез">♯</button><button class="toolbar-button" data-action="insert-markup" data-format="flat" aria-label="Вставить бемоль">♭</button><button class="toolbar-button" data-action="insert-markup" data-format="natural" aria-label="Вставить бекар">♮</button><button class="toolbar-button" data-action="insert-markup" data-format="dim">°</button><button class="toolbar-button" data-action="insert-markup" data-format="half">ø</button></div><label class="sr-only" for="note-body">Текст заметки</label><textarea id="note-body" class="note-body-input" spellcheck="true" placeholder="Начни с мысли, правила или музыкального примера…"'+(ui.preview?' hidden':'')+'>'+esc(n.body)+'</textarea><article class="note-preview" id="note-preview"'+(!ui.preview?' hidden':'')+'>'+markdown(n.body)+'</article></div><div class="editor-footer"><span>'+icon('check','sm')+' <span id="save-status">'+(session?esc(cloudStatus):storageProblem?'Хранится только в этой вкладке':'Сохранено в браузере')+'</span></span><span id="word-count">'+plural(wordCount(n.body),'слово','слова','слов')+' · Ctrl + S</span></div></section>':'<section class="editor">'+empty('Выбери или создай заметку','Собери здесь свои музыкальные мысли.',btn('Новая заметка','new-note','primary','','plus'))+'</section>';
-    return heading+'<div class="notes-layout'+(n?' has-selection':'')+'">'+side+editor+'</div>';
+    let n=state.notes.find(x=>x.id===ui.noteId);
+    if(!n&&window.innerWidth>680){n=filteredNotes()[0];ui.noteId=n?.id||null;}
+    const filters=[['all','Все заметки'],['pinned','Закреплённые'],['free','Личные'],['subjects','По предметам'],['music','Нотные заметки'],['recent','Недавно изменённые']];
+    const side='<aside class="notes-sidebar" aria-label="Список заметок"><div class="note-list-head"><h1>Заметки</h1>'+
+      ibtn('Новая заметка','new-note','plus')+'</div><label class="notes-search">'+icon('search','sm')+
+      '<input id="note-search" type="search" placeholder="Найти в заметках" value="'+esc(ui.noteQuery)+'" aria-label="Поиск в заметках"></label>'+
+      '<div class="note-list-fields"><label>Фильтр'+choice('note-view-filter',filters,ui.noteFilter)+'</label>'+
+      '<label>Сортировка'+choice('note-sort',[['updatedAt','Дата изменения'],['createdAt','Дата создания'],['title','Название']],noteSort)+'</label>'+
+      '<label>Предмет<select name="note-subject-filter"><option value="all">Все предметы</option>'+subjectOptions(ui.noteSubject,false)+'</select></label></div>'+
+      '<div id="note-list-items" class="note-list-items">'+noteListMarkup()+'</div></aside>';
+    const editor=n?'<section class="editor notebook-editor" aria-label="Открытая заметка"><header class="notebook-head">'+
+      '<div class="notebook-top print-hide">'+ibtn('К списку заметок','note-back','list','class="mobile-back"')+
+      '<span id="save-status" class="meta" role="status">'+esc(session?cloudStatus:storageProblem?'Не сохранено':'Сохранено в браузере')+'</span>'+
+      '<span class="notebook-top-spacer"></span>'+btn(ui.preview?'Редактировать':'Режим чтения','note-mode','compact','data-mode="'+(ui.preview?'edit':'preview')+'"')+
+      noteActions(n)+'</div>'+
+      (ui.preview?'<h1 class="notebook-title">'+esc(n.title||'Без названия')+'</h1>':
+        '<label class="sr-only" for="note-title">Заголовок заметки</label><textarea id="note-title" class="notebook-title" rows="1" maxlength="180" placeholder="Без названия">'+
+          esc(n.title)+'</textarea>')+
+      '<div class="notebook-meta">'+(ui.preview?subjectPill(n.subjectId)+'<span>'+esc([dateLabel(n.date),noteTags[n.tag]].filter(Boolean).join(' · '))+'</span>':
+        '<label><span class="sr-only">Предмет</span><select id="note-subject">'+subjectOptions(n.subjectId,true)+'</select></label>'+
+        '<label><span class="sr-only">Дата</span><input id="note-date" type="date" value="'+esc(n.date||'')+'"></label>'+
+        '<label><span class="sr-only">Категория</span><select id="note-tag">'+Object.entries(noteTags).map(([key,label])=>'<option value="'+key+'"'+(n.tag===key?' selected':'')+'>'+label+'</option>').join('')+'</select></label>')+
+        '<span class="note-updated">Изменено '+esc(updatedLabel(n).toLocaleLowerCase('ru'))+'</span></div>'+
+      '<div id="note-conflict" class="note-warning print-hide" hidden></div></header><div id="note-composer"></div>'+
+      '<footer class="notebook-foot print-hide">'+btn('Сохранить сейчас','note-save','compact')+
+      '<span class="meta">Автосохранение · Ctrl / ⌘ + S</span></footer></section>':
+      '<section class="editor">'+empty('Выберите заметку','Откройте запись или начните новый конспект.',btn('Новая заметка','new-note','primary','','plus'))+'</section>';
+    return '<div class="notes-layout notebook-layout'+(n?' has-selection':'')+'">'+side+editor+'</div>';
+  }
+  function attachComposer(){
+    const list=document.getElementById('note-list-items');
+    if(list)list.scrollTop=noteScroll;
+    const target=document.getElementById('note-composer'),note=state.notes.find(n=>n.id===ui.noteId);
+    if(!target||!note)return;
+    if(!noteHistory.has(note.id))noteHistory.set(note.id,{undo:[],redo:[]});
+    editorBody=note.body;
+    composer=mountNote(target,note,{preview:ui.preview,history:noteHistory.get(note.id),notify:toast,
+      onSave:body=>{
+        const current=state.notes.find(n=>n.id===note.id);
+        if(!current||current.body!==editorBody||editorConflict?.id===note.id){
+          editorConflict={id:note.id,note:{...note,body}};
+          writeDraft(editorConflict.note);showNoteConflict();return;
+        }
+        current.body=body;editorBody=body;noteChanged(current);
+      }});
+    showNoteConflict();
+  }
+  function showNoteConflict(){
+    const slot=document.getElementById('note-conflict');
+    if(!slot)return;
+    const note=state.notes.find(n=>n.id===ui.noteId);
+    if(editorConflict?.id===ui.noteId){
+      slot.hidden=false;
+      slot.innerHTML='Эта заметка изменилась на другом устройстве. Ваш текст можно сохранить отдельной заметкой. '+
+        btn('Сохранить копию','note-conflict-copy','compact')+btn('Скачать черновик','note-conflict-download','compact');
+    }else if(!ui.preview&&note?.body!==editorBody){
+      slot.hidden=false;
+      slot.innerHTML='Получена новая версия заметки. '+btn('Открыть новую версию','note-reload','compact');
+    }else slot.hidden=true;
+  }
+  function mayLeaveNote(){
+    if(composer?.hasOversize())return confirm('Часть текста превышает лимит и не сохранена. Покинуть редактор?');
+    if(editorConflict?.id===ui.noteId)return confirm('У вас есть черновик с конфликтом. Покинуть редактор?');
+    return true;
   }
   function choice(name,options,selected){
     return '<select name="'+name+'">'+options.map(([value,label])=>'<option value="'+esc(value)+'"'+
@@ -417,9 +499,20 @@ const LEGACY='lad-theory-personal-v1';
     var options=[['note','note','Заметка','Конспект или свободная мысль'],['task','tasks','Домашнее задание','Предмет, срок и результат'],['grade','grade','Оценка','Добавить результат работы'],['event','calendar','Занятие','Расписание или разовое событие'],['subject','book','Предмет','Новая дисциплина в кабинете']];
     openModal('Что добавим?','<div class="create-options">'+options.map(function(x){return '<button class="create-option" data-action="new-'+x[0]+'"><span class="create-option-icon">'+icon(x[1])+'</span><span><b>'+x[2]+'</b><small>'+x[3]+'</small></span></button>';}).join('')+'</div>',{size:'sheet'});
   }
-  function newNote(subjectId,date){
-    closeModal();flush();var n={id:uid('note'),subjectId:contextSubject(subjectId),title:'Новая заметка',body:'',pinned:false,tag:'lecture',date:date||todayKey(),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
-    state.notes.unshift(n);persist();ui.view='notes';ui.noteId=n.id;ui.preview=false;ui.noteFilter='all';ui.noteQuery='';ui.noteSubject='all';render();window.scrollTo(0,0);var el=document.getElementById('note-title');if(el){el.focus();el.select();}toast('Новая заметка готова к записи');
+  function offerNote(subjectId,date){
+    openModal('Новая заметка','<p class="modal-lead">Один редактор для текста и нотных примеров.</p><div class="note-templates">'+
+      Object.entries(templates).map(([key,value])=>btn(esc(value[0]),'note-template',key==='blank'||key==='score'?'primary':'',
+        dateAttrs(date||todayKey(),contextSubject(subjectId))+' data-template="'+key+'"',key==='score'?'music':'note')).join('')+
+      '</div><p class="meta">Перед редактированием старых заметок можно скачать резервную копию. Если «Лад» открыт в других вкладках, обновите их.</p>'+
+      btn('Скачать резервную копию','export','compact'),{size:'wide'});
+  }
+  function newNote(subjectId,date,template,copy){
+    closeModal();flush();
+    const now=new Date().toISOString();
+    const n={id:uid('note'),subjectId:contextSubject(subjectId),title:template==='blank'?'Новая заметка':templates[template]?.[0]||'Новая заметка',
+      body:encodeBody(blocksFor(template)),pinned:false,tag:template==='questions'?'question':'lecture',date:date||todayKey(),createdAt:now,updatedAt:now,...copy};
+    state.notes.unshift(n);persist();ui.view='notes';ui.noteId=n.id;ui.preview=false;ui.noteFilter='all';ui.noteQuery='';ui.noteSubject='all';render();window.scrollTo(0,0);
+    const title=document.getElementById('note-title');title?.focus();title?.select();
   }
   function showSubjectForm(id){
     var s=subject(id)||{name:'',teacher:'',room:'',color:palette[state.subjects.length%palette.length]};
@@ -566,7 +659,7 @@ const LEGACY='lad-theory-personal-v1';
     var q=query.trim().toLocaleLowerCase('ru'),rows=[];
     if(q){
       state.subjects.filter(function(s){return (s.name+' '+s.teacher).toLocaleLowerCase('ru').includes(q);}).forEach(function(s){rows.push({action:'open-subject',id:s.id,title:s.name,sub:'Предмет',icon:'book'});});
-      state.notes.filter(function(n){return (n.title+' '+n.body).toLocaleLowerCase('ru').includes(q);}).forEach(function(n){rows.push({action:'open-note',id:n.id,title:n.title||'Без названия',sub:'Заметка · '+subjectName(n.subjectId),icon:'note'});});
+      state.notes.filter(function(n){return (n.title+' '+noteInfo(n).text).toLocaleLowerCase('ru').includes(q);}).forEach(function(n){rows.push({action:'open-note',id:n.id,title:n.title||'Без названия',sub:'Заметка · '+subjectName(n.subjectId),icon:'note'});});
       state.tasks.filter(function(t){return (t.title+' '+t.details).toLocaleLowerCase('ru').includes(q);}).forEach(function(t){rows.push({action:'edit-task',id:t.id,title:t.title,sub:'Задание · '+subjectName(t.subjectId),icon:'tasks'});});
     }
     var el=document.getElementById('search-results');if(el)el.innerHTML=rows.length?rows.slice(0,25).map(function(r){return '<button class="search-result" data-action="'+r.action+'" data-id="'+esc(r.id)+'">'+icon(r.icon)+'<span><strong>'+esc(r.title)+'</strong><small>'+esc(r.sub)+'</small></span></button>';}).join(''):empty(q?'Ничего не найдено':'Что будем искать?',q?'Попробуй другое слово или часть названия.':'Поиск работает по предметам, заметкам и заданиям.',null,true);
@@ -612,6 +705,10 @@ const LEGACY='lad-theory-personal-v1';
       obj=state.grades.find(function(g){return g.id===ctx.id;});var newGrade=!obj;if(newGrade)obj={id:uid('grade')};
       obj.subjectId=v('subjectId');obj.percent=v('percent')===''?null:Number(v('percent'));obj.letter=category(obj.percent)?.letter??obj.letter;obj.comment=v('comment');obj.title=v('title');obj.date=v('date');if(newGrade)state.grades.push(obj);
       persist();closeModal();openSubject(obj.subjectId,'grades');toast(session?cloudStatus:'Оценка сохранена. Средний балл обновлён.');return;
+    }
+    if(form.id==='note-rename-form'){
+      const note=state.notes.find(n=>n.id===ctx.id);if(!note)return;
+      note.title=v('title');noteChanged(note);closeModal();render();return;
     }
     if(form.id==='day-override-form'){
       const row={id:ctx.date,date:ctx.date,status:v('status'),comment:v('comment')};
@@ -690,28 +787,26 @@ const LEGACY='lad-theory-personal-v1';
       persist();closeModal();ui.view='calendar';ui.calendarDate=date;ui.calendarMode='day';render();toast(session?cloudStatus:repeat?'Еженедельное занятие сохранено':'Событие добавлено в календарь');return;
     }
   }
-  function updateNoteField(target){
-    var n=state.notes.find(function(x){return x.id===ui.noteId;});if(!n)return;
-    if(target.id==='note-title'){n.title=target.value;target.style.height='auto';target.style.height=target.scrollHeight+'px';}
-    else if(target.id==='note-body')n.body=target.value;
-    else if(target.id==='note-subject')n.subjectId=target.value||null;
-    else if(target.id==='note-date')n.date=validDate(target.value)?target.value:null;
-    else if(target.id==='note-tag')n.tag=target.value;
-    else return;
-    n.updatedAt=new Date().toISOString();writeDraft(n);queueSave();
-    var wc=document.getElementById('word-count');if(wc)wc.textContent=plural(wordCount(n.body),'слово','слова','слов')+' · Ctrl + S';
-    var items=document.getElementById('note-list-items');if(items)items.innerHTML=noteListMarkup();
+  function noteChanged(note){
+    note.updatedAt=new Date().toISOString();
+    if(!editorConflict||editorConflict.id!==note.id)writeDraft(note);
+    queueSave();
+    const items=document.getElementById('note-list-items');if(items)items.innerHTML=noteListMarkup();
+    const updated=document.querySelector('.note-updated');if(updated)updated.textContent='Изменено сегодня';
   }
-  function insertMarkup(format){
-    if(ui.preview){ui.preview=false;render();}
-    var el=document.getElementById('note-body');if(!el)return;
-    var from=el.selectionStart,to=el.selectionEnd,text=el.value.slice(from,to),replacement='',offset=0;
-    if(format==='bold'){replacement='**'+(text||'текст')+'**';offset=2;}
-    else if(format==='heading'){replacement=(from>0&&el.value[from-1]!=='\n'?'\n':'')+'## '+(text||'Заголовок');offset=3;}
-    else if(format==='list'){replacement=(from>0&&el.value[from-1]!=='\n'?'\n':'')+'- '+(text||'Пункт');offset=2;}
-    else replacement={sharp:'♯',flat:'♭',natural:'♮',dim:'°',half:'ø'}[format]||'';
-    el.setRangeText(replacement,from,to,'end');el.focus();if(!text&&offset)el.setSelectionRange(from+offset,from+replacement.length-(format==='bold'?2:0));
-    updateNoteField(el);
+  function updateNoteField(target){
+    const note=state.notes.find(x=>x.id===ui.noteId);if(!note)return;
+    if(target.id==='note-title'){note.title=target.value;target.style.height='auto';target.style.height=target.scrollHeight+'px';}
+    else if(target.id==='note-subject')note.subjectId=target.value||null;
+    else if(target.id==='note-date')note.date=validDate(target.value)?target.value:null;
+    else if(target.id==='note-tag')note.tag=target.value;
+    else return;
+    noteChanged(note);
+  }
+  function exportSingle(note){
+    const copy=emptyState();
+    copy.notes=[note];const linked=subject(note.subjectId);if(linked)copy.subjects=[linked];
+    downloadNote((note.title||'Заметка')+'.json',JSON.stringify(copy,null,2),'application/json;charset=utf-8');
   }
   function replaceRecord(group,row){
     const index=state[group].findIndex(item=>item.id===row.id);
@@ -757,15 +852,16 @@ const LEGACY='lad-theory-personal-v1';
       finishCalendarSave();return;
     }
     if(a==='close-modal'){if(allowDiscard())closeModal();return;}
-    if(a==='navigate'){closeModal();navigate(b.dataset.view);return;}
-    if(a==='open-subject'){closeModal();openSubject(id);return;}
-    if(a==='open-note'){closeModal();openNote(id);return;}
-    if(a==='open-note-list'){flush();ui.noteId=id;ui.preview=true;render();return;}
+    if(a==='navigate'){if(!mayLeaveNote())return;closeModal();navigate(b.dataset.view);return;}
+    if(a==='open-subject'){if(!mayLeaveNote())return;closeModal();openSubject(id);return;}
+    if(a==='open-note'){if(!mayLeaveNote())return;closeModal();openNote(id);return;}
+    if(a==='open-note-list'){if(!mayLeaveNote())return;flush();ui.noteId=id;ui.preview=true;render();return;}
     if(a==='subject-tab'){flush();ui.subjectTab=b.dataset.tab;render();return;}
     if(a==='create'){showCreate();return;}
     if(a==='new-subject'){showSubjectForm();return;}
     if(a==='edit-subject'){showSubjectForm(id);return;}
-    if(a==='new-note'){newNote(sid,date);return;}
+    if(a==='new-note'){offerNote(sid,date);return;}
+    if(a==='note-template'){if(!mayLeaveNote())return;newNote(sid,date,b.dataset.template);return;}
     if(a==='new-task'){showTaskForm(null,sid,date);return;}
     if(a==='edit-task'){showTaskForm(id);return;}
     if(a==='new-grade'){showGradeForm(null,sid,date);return;}
@@ -814,14 +910,66 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='reload-cabinet'){location.reload();return;}
     if(a==='task-filter'){ui.taskFilter=b.dataset.filter;render();return;}
     if(a==='note-filter'){flush();ui.noteFilter=b.dataset.filter;render();return;}
-    if(a==='note-back'){flush();ui.noteId=null;render();return;}
-    if(a==='note-mode'){flush();ui.preview=b.dataset.mode==='preview';render();if(!ui.preview)document.getElementById('note-body').focus();return;}
-    if(a==='insert-markup'){insertMarkup(b.dataset.format);return;}
-    if(a==='pin-note'){var n=state.notes.find(function(x){return x.id===id;});if(n){n.pinned=!n.pinned;persist();render();toast(n.pinned?'Заметка закреплена':'Заметка откреплена');}return;}
-    if(a==='note-to-task'){var n=state.notes.find(function(x){return x.id===id;});if(n)showTaskForm(null,n.subjectId,null,{noteId:n.id,title:n.title,details:'Из заметки «'+n.title+'»:\n\n'+n.body.slice(0,1000)});return;}
+    if(a==='note-back'){if(!mayLeaveNote())return;flush();ui.noteId=null;render();return;}
+    if(a==='note-mode'){if(!mayLeaveNote())return;flush();ui.preview=b.dataset.mode==='preview';render();if(!ui.preview)composer?.focus();return;}
+    if(a==='note-save'){persist();return;}
+    if(a==='note-reload'){render();return;}
+    if(a==='note-conflict-copy'||a==='note-conflict-download'){
+      if(!editorConflict)return;
+      const copy=editorConflict.note;
+      if(a==='note-conflict-download'){exportSingle(copy);return;}
+      editorConflict=null;newNote(copy.subjectId,copy.date,'blank',{...copy,id:uid('note'),title:(copy.title+' — копия').slice(0,180),
+        createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),pinned:false});return;
+    }
+    if(['pin-note','note-to-task','note-rename','note-duplicate','note-copy','note-download','note-markdown','note-print','delete-note'].includes(a)){
+      const note=state.notes.find(n=>n.id===id);if(!note)return;
+      b.closest('details')?.removeAttribute('open');
+      if(a==='pin-note'){note.pinned=!note.pinned;noteChanged(note);b.textContent=note.pinned?'Открепить':'Закрепить';return;}
+      if(a==='note-to-task'){showTaskForm(null,note.subjectId,note.date,{noteId:note.id,title:note.title,details:plainBody(note.body).slice(0,1000)});return;}
+      if(a==='note-rename'){openModal('Переименовать заметку','<form id="note-rename-form">'+
+        field('Заголовок','<input name="title" maxlength="180" required value="'+esc(note.title)+'">')+formFooter('Сохранить')+'</form>',{id});return;}
+      if(a==='note-duplicate'){if(!mayLeaveNote())return;newNote(note.subjectId,note.date,'blank',{...note,id:uid('note'),pinned:false,
+        title:(note.title+' — копия').slice(0,180),createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()});return;}
+      if(a==='note-copy'){try{await navigator.clipboard.writeText(composer?.text()??plainBody(note.body));toast('Текст скопирован');}catch{toast('Браузер заблокировал буфер обмена.');}return;}
+      if(a==='note-download'){
+        if(composer?.hasOversize())downloadNote((note.title||'Заметка')+' — несохранённый текст.txt',composer.text(),'text/plain;charset=utf-8');
+        else exportSingle(editorConflict?.id===id?editorConflict.note:note);
+        return;
+      }
+      if(a==='note-markdown'){
+        const source=editorConflict?.id===id?editorConflict.note.body:note.body;
+        if(noteHasStaff(source)&&!confirm('В Markdown останутся текст и подписи. Редактируемые ноты можно сохранить в JSON. Экспортировать Markdown?'))return;
+        const markdown=markdownBody(source);
+        if(markdown===null){toast('Скачайте исходное содержимое заметки.');return;}
+        downloadNote((note.title||'Заметка')+'.md',markdown,'text/markdown;charset=utf-8');return;
+      }
+      if(a==='note-print'){
+        if(!mayLeaveNote())return;ui.preview=true;render();
+        document.body.classList.add('print-note');
+        window.addEventListener('afterprint',()=>document.body.classList.remove('print-note'),{once:true});
+        window.print();return;
+      }
+      if(a==='delete-note'){
+        if(!mayLeaveNote())return;
+        showConfirm('Удалить заметку?','«'+(note.title||'Без названия')+'» будет удалена. Связанные задания сохранятся.','confirm-delete-note',id);return;
+      }
+    }
     if(a.startsWith('delete-')&&!allowDiscard())return;
-    if(a==='delete-note'){showConfirm('Удалить заметку?','Запись будет удалена из заметок, предмета и календаря.','confirm-delete-note',id);return;}
-    if(a==='confirm-delete-note'){flush();state.notes=state.notes.filter(function(n){return n.id!==id;});state.tasks.forEach(t=>{if(t.noteId===id)t.noteId=null;});ui.noteId=null;persist();closeModal();render();toast('Заметка удалена');return;}
+    if(a==='confirm-delete-note'){
+      flush();
+      if(database?.dirty||session&&!navigator.onLine){toast('Дождитесь синхронизации перед удалением.');return;}
+      const note=state.notes.find(n=>n.id===id);if(!note)return;
+      b.disabled=true;
+      const linked=state.tasks.filter(t=>t.noteId===id).map(t=>t.id);
+      state.notes=state.notes.filter(n=>n.id!==id);state.tasks.forEach(t=>{if(t.noteId===id)t.noteId=null;});
+      const saved=session?await database.save():persist();
+      if(!saved){
+        if(!state.notes.some(n=>n.id===id))state.notes.push(note);
+        state.tasks.forEach(t=>{if(linked.includes(t.id)&&!t.noteId)t.noteId=id;});
+        database?.retry();b.disabled=false;ui.noteId=id;render();toast('Удалить заметку не удалось. Запись восстановлена.');return;
+      }
+      noteHistory.delete(id);ui.noteId=null;closeModal();render();toast('Заметка удалена');return;
+    }
     if(a==='delete-task'){showConfirm('Удалить задание?','Задание исчезнет из предмета и календаря.','confirm-delete-task',id);return;}
     if(a==='confirm-delete-task'){state.tasks=state.tasks.filter(function(t){return t.id!==id;});persist();closeModal();render();toast('Задание удалено');return;}
     if(a==='delete-grade'){showConfirm('Удалить оценку?','Средний балл будет пересчитан по оставшимся работам.','confirm-delete-grade',id);return;}
@@ -838,12 +986,19 @@ const LEGACY='lad-theory-personal-v1';
   document.addEventListener('submit',onSubmit);
   document.addEventListener('input',function(e){
     if(e.target.name==='percent'&&e.target.closest('#grade-form'))document.getElementById('grade-preview').textContent=result(e.target.value===''?null:e.target.valueAsNumber);
-    if(['note-title','note-body'].includes(e.target.id))updateNoteField(e.target);
+    if(e.target.id==='note-title')updateNoteField(e.target);
     else if(e.target.id==='note-search'){ui.noteQuery=e.target.value;document.getElementById('note-list-items').innerHTML=noteListMarkup();}
     else if(e.target.id==='global-search')updateSearch(e.target.value);
     var form=e.target.closest('#event-form,#schedule-form,#lesson-override-form');if(form)delete form.dataset.overlapAccepted;
   });
   document.addEventListener('change',function(e){
+    if(['note-view-filter','note-sort','note-subject-filter'].includes(e.target.name)){
+      if(e.target.name==='note-view-filter')ui.noteFilter=e.target.value;
+      if(e.target.name==='note-sort')noteSort=e.target.value;
+      if(e.target.name==='note-subject-filter')ui.noteSubject=e.target.value;
+      document.getElementById('note-list-items').innerHTML=noteListMarkup();
+      return;
+    }
     if(e.target.dataset.taskCheck){var t=state.tasks.find(function(x){return x.id===e.target.dataset.taskCheck;});if(t){t.done=e.target.checked;persist();render();toast(t.done?'Задание выполнено. Хорошая работа!':'Задание возвращено в работу');}}
     if(['note-subject','note-date','note-tag'].includes(e.target.id))updateNoteField(e.target);
   });
@@ -861,7 +1016,7 @@ const LEGACY='lad-theory-personal-v1';
     ready=false;clearTimeout(saveTimer);saveTimer=null;database?.close();database=null;
     state=emptyState();ui.noteId=null;ui.subjectId=null;importCandidate=null;
   });
-  window.addEventListener('beforeunload',e=>{flush();if(session&&database?.dirty){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{flush();if(session&&database?.dirty||composer?.hasOversize()||editorConflict){e.preventDefault();e.returnValue='';}});
   document.addEventListener('visibilitychange',function(){if(document.hidden)flush();});
   async function startCabinet(){
   if(session){
@@ -870,15 +1025,15 @@ const LEGACY='lad-theory-personal-v1';
       document.querySelector('#sidebar-storage-status').textContent=text;document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
     try{database=await connect(session,state,()=>{if(!ready)return;
       if(ui.view!=='notes'||ui.preview||!ui.noteId){render();return;}
-      const n=state.notes.find(row=>row.id===ui.noteId);if(!n){ui.noteId=null;render();return;}
-      for(const [id,key] of [['note-title','title'],['note-body','body'],['note-date','date'],['note-tag','tag'],['note-subject','subjectId']]){
+      const n=state.notes.find(row=>row.id===ui.noteId);
+      if(!n){showNoteConflict();return;}
+      for(const [id,key] of [['note-title','title'],['note-date','date'],['note-tag','tag'],['note-subject','subjectId']]){
         const el=document.getElementById(id),value=n[key]??'';
-        if(!el||el.value===value)continue;
-        const start=el.selectionStart,end=el.selectionEnd;el.value=value;
-        if(start!=null&&el===document.activeElement)el.setSelectionRange(start,end);
+        if(!el||el.value===value||el===document.activeElement)continue;
+        el.value=value;
       }
       const list=document.getElementById('note-list-items');if(list)list.innerHTML=noteListMarkup();
-      renderNav();},updateStatus);}
+      showNoteConflict();renderNav();},updateStatus);}
     catch{
       document.querySelector('#entry-status').textContent='Не удалось открыть данные кабинета. Проверьте подключение и попробуйте снова.';
       document.querySelector('#entry-actions').hidden=false;

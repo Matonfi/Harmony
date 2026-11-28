@@ -31,14 +31,14 @@ export async function connect(session,state,onChange,status){
  function replace(rows,id,row){const i=rows.findIndex(r=>r.id===id);if(i>=0){if(row)rows.splice(i,1,structuredClone(row));else rows.splice(i,1);}else if(row)rows.push(structuredClone(row));}
  function payload(row){const {id,createdAt,updatedAt,...data}=row;return data;}
  function save(){
-   try{saveChanges();}
+   try{return saveChanges();}
    catch(error){
      validationError=true;
-     report();
+     report();return false;
    }
  }
  function saveChanges(){
-   if(closed||pending.size||errors.size)return;
+   if(closed||pending.size||errors.size)return false;
    validationError=false;
    const changes=[];
    for(const group of groups){
@@ -51,7 +51,7 @@ export async function connect(session,state,onChange,status){
      }
      for(const [id,prior] of originals)changes.push({group,id,prior,row:null});
    }
-   if(!changes.length){report();return;}
+   if(!changes.length){report();return true;}
    const batch=f.writeBatch(db),part=changes.slice(0,400);
    for(const {group,id,prior,row} of part){
      const target=ref(group,id);
@@ -64,7 +64,7 @@ export async function connect(session,state,onChange,status){
      pending.add(group+'/'+id);replace(base[group],id,row);
    }
    status(navigator.onLine?'Сохранение…':'Офлайн',diagnostics());
-   batch.commit().then(()=>{
+   return batch.commit().then(()=>{
      for(const {group,id,row} of part){
        const key=group+'/'+id;
        if(!acknowledged.has(key))continue;
@@ -77,10 +77,10 @@ export async function connect(session,state,onChange,status){
      pending.clear();
      lastSaved=new Date();
      if(!closed)save();
-     report();
+     report();return true;
    },err=>{
      for(const {group,id,prior} of part){replace(base[group],id,prior);errors.set(group+'/'+id,err);acknowledged.delete(group+'/'+id);}
-     pending.clear();report();
+     pending.clear();report();return false;
    });
  }
  function close(){closed=true;unsub.forEach(fn=>fn());window.removeEventListener('online',report);window.removeEventListener('offline',report);}
