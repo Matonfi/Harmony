@@ -58,7 +58,7 @@ function eventsOn(state,date,{includeCancelled=false}={}){
     const defaultAttendance=['sick','absent'].includes(day)?day:'unmarked';
     result.push({
       id:rule.id, occurrence, originalDate, date, subjectId:rule.subjectId,
-      title:recurring?subject?.name||'Занятие':rule.title,
+      title:recurring||rule.kind==='lesson'&&rule.title==='Дополнительное занятие'?subject?.name||'Занятие':rule.title,
       teacher:subject?.teacher||'', room:override?.room??(rule.room||subject?.room||''),
       start:override?.newStart||rule.start,end:override?.newEnd||rule.end,
       kind:recurring?'lesson':rule.kind, recurring, cancelled,
@@ -82,10 +82,11 @@ function eventsOn(state,date,{includeCancelled=false}={}){
   return result.sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end)||a.occurrence.localeCompare(b.occurrence));
 }
 
-export function schedulePeriod(mode,today,{month,start,end,semester}){
+export function schedulePeriod(mode,today,{month,months,start,end,semester}){
   const current=monthRange(today.slice(0,7),1);
   if(mode==='current')return {startDate:today,endDate:current.endDate};
   if(mode==='next')return {startDate:today,endDate:monthRange(today.slice(0,7),2).endDate};
+  if(mode==='months'&&Number.isInteger(months)&&months>=1&&months<=120)return {startDate:today,endDate:monthRange(today.slice(0,7),months).endDate};
   if(mode==='month'&&month)return monthRange(month,1);
   if(mode==='semester')return semester||null;
   if(mode==='until'&&end)return {startDate:today,endDate:end};

@@ -67,7 +67,7 @@
 .note-updated { font-size: .78rem; }
 .notebook-foot { justify-content: space-between; flex-wrap: wrap; padding-block: var(--space-4); border-top: 1px solid var(--line); margin-top: var(--space-4); }
 .composer-tools { position: sticky; z-index: 5; top: 69px; display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 8px 0; border-block: 1px solid var(--line); background: var(--paper); }
-.composer-tools button,.composer-menu summary,.music-quick button,.symbol-grid button,.table-tools button,.note-check button {
+.composer-tools button,.composer-menu .fold-trigger,.music-quick button,.symbol-grid button,.table-tools button,.note-check button {
   color: var(--ink);
   min-height: 38px;
   min-width: 38px;
@@ -79,19 +79,19 @@
   cursor: pointer;
 }
 .composer-menu { position: relative; width: fit-content; }
-.composer-menu summary { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
-.composer-menu summary::-webkit-details-marker { display: none; }
+.composer-menu .fold-trigger { display: flex; align-items: center; justify-content: center; gap: 4px; list-style: none; }
+.composer-menu .fold-trigger::-webkit-details-marker { display: none; }
 .composer-menu[open] > div { position: absolute; z-index: 7; inset-inline-start: 0; width: max-content; max-width: min(240px, 75vw); display: grid; gap: 4px; padding: 7px; border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); background: var(--paper); }
 .composer-menu[open] > div > button { width: 100%; text-align: start; justify-content: start; }
 .note-actions[open] > div,.block-menu[open] > div { inset-inline: auto 0; }
-.composer-tools button:hover,.composer-tools button[aria-pressed=true],.composer-menu summary:hover,.music-quick button:hover,.symbol-grid button:hover { background: var(--lavender); color: var(--purple-dark); }
+.composer-tools button:hover,.composer-tools button[aria-pressed=true],.composer-menu .fold-trigger:hover,.music-quick button:hover,.symbol-grid button:hover { background: var(--lavender); color: var(--purple-dark); }
 .color-palette { display: flex; flex-wrap: wrap; gap: 3px; }
 .color-palette button span { display: block; background: var(--swatch); width: 16px; height: 16px; border-radius: 50%; margin: auto; }
 .music-quick,.symbol-grid,.table-tools,.staff-actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .music-quick { margin-block: var(--space-3); padding: 6px; border-radius: 10px; background: var(--lavender); }
 .music-quick button,.symbol-grid button { color: var(--purple-dark); font: 600 1.06rem/1.2 'Lad Music','Segoe UI Symbol',serif; }
 .music-panel,.note-outline { margin-block: var(--space-3); color: var(--text-secondary); }
-.music-panel summary,.note-outline summary,.staff-settings summary { cursor: pointer; width: fit-content; }
+.music-panel .fold-trigger,.note-outline .fold-trigger,.staff-settings .fold-trigger { cursor: pointer; width: fit-content; }
 .music-panel h4,.note-outline label { margin: var(--space-3) 0 var(--space-2); }
 .note-outline-items { display: grid; justify-items: start; gap: 4px; }
 .note-outline-items button { text-align: start; overflow-wrap: anywhere; }
@@ -99,7 +99,7 @@
 .note-block { position: relative; min-width: 0; padding-inline-end: 40px; }
 .block-menu { position: absolute; inset-inline-end: 0; top: 2px; z-index: 2; }
 .block-menu[open] { z-index: 4; }
-.block-menu summary { border-color: transparent; }
+.block-menu .fold-trigger { border-color: transparent; }
 .rich-note { min-height: 30px; max-width: 70ch; white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 0; font-family: 'Lad Music',Inter,'Segoe UI',sans-serif; font-size: 1.04rem; line-height: 1.68; border-radius: 4px; }
 .rich-note:focus-visible { outline: 1px solid #a99be2; outline-offset: 3px; }
 .rich-note p { margin: 0 0 .42em; }
@@ -143,11 +143,11 @@
   .notebook-top .mobile-back { display: inline-flex; }
   .notebook-top-spacer { display: none; }
   .composer-tools { top: 57px; z-index: 8; }
-  .composer-tools button,.composer-menu summary,.music-quick button,.symbol-grid button { min-height: 44px; }
+  .composer-tools button,.composer-menu .fold-trigger,.music-quick button,.symbol-grid button { min-height: 44px; }
   .composer-tools button { min-width: 40px; padding-inline: 6px; }
   .composer-tools .composer-menu:nth-of-type(3)[open] > div { inset-inline: auto 0; }
   .note-block { padding-inline-end: 31px; }
-  .block-menu summary { min-width: 30px; padding-inline: 4px; }
+  .block-menu .fold-trigger { min-width: 30px; padding-inline: 4px; }
   .note-block-staff { padding-inline-start: 7px; padding-inline-end: 31px; }
   .staff-fields { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .staff-fields input,.note-check input[type=text],.note-table-scroll textarea,.notebook-meta :is(select,input) { font-size: 16px; }
@@ -157,7 +157,7 @@
   .composer-tools .composer-menu:nth-of-type(2)[open] > div { inset-inline: auto 0; }
 }
 @media(prefers-reduced-motion:no-preference) {
- .composer-tools button,.music-quick button,.composer-menu summary { transition: background-color 180ms,color 180ms; }
+ .composer-tools button,.music-quick button,.composer-menu .fold-trigger { transition: background-color 180ms,color 180ms; }
 }
 @media print {
   body.print-note { background: white; }
@@ -168,3 +168,57 @@
   body.print-note .staff-output .music-staff { width:100%; height:auto; }
   body.print-note .note-block { break-inside:avoid; }
 }
+
+/* Shared disclosure controls, from the planner to the notebook. */
+lad-fold { display:block; min-width:0 }
+lad-fold:not([open]) > :not(.fold-trigger) { display:none!important }
+.fold-trigger { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:44px; padding:8px 12px; text-align:start; font:inherit; font-weight:600; color:var(--ink); border:0; border-radius:10px; background:transparent; cursor:pointer }
+lad-fold:not(.composer-menu) > .fold-trigger { width:100%; }
+lad-fold:not(.composer-menu) > .fold-trigger::after { content:''; flex:none; width:8px; height:8px; border:solid currentColor; border-width:0 1.6px 1.6px 0; transform:rotate(45deg); margin:0 4px; color:var(--purple); transition:transform .18s }
+lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transform:rotate(225deg) }
+.fold-trigger:hover,.fold-trigger:focus-visible { background:var(--lavender); color:var(--purple-dark) }
+.diagnostics > .fold-trigger { background:#f7f6fc; padding:12px 16px }
+.diagnostics dl { margin:12px 0 0; padding:8px 16px; background:#fbfafd; border-radius:12px; align-items:baseline }
+.diagnostics :is(dt,dd) { padding-block:5px; overflow-wrap:anywhere }
+.calendar-selection,.weekday-choices { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:12px 0 }
+.calendar-selection input,.music-picker :is(input,select) { min-height:42px; padding:7px 12px; max-width:100%; border:1px solid var(--line); border-radius:10px; background:white; color:var(--ink); font:inherit }
+.calendar-selection output,.plan-preview { color:var(--purple-dark); font-size:.9rem }
+.plan-preview { display:block; padding:12px 16px; border-radius:10px; background:var(--lavender) }
+.weekday-choices label { display:inline-flex; align-items:center; gap:4px; min-height:44px; padding-inline:8px; border-radius:8px; background:#f7f6fc }
+.month-cell.chosen-date,.week-day-header.chosen-date { box-shadow:inset 0 0 0 2px var(--purple); background:var(--lavender) }
+.month-cell,.week-day-header { user-select:none }
+#calendar-bulk-form [hidden] { display:none!important }
+.note-list-button.active { box-shadow:inset 3px 0 var(--purple); background:var(--lavender) }
+.composer-blocks:has([contenteditable=true]) { min-height:240px; align-content:start; cursor:text }
+.note-block:only-child .rich-note[contenteditable=true] { min-height:235px; max-width:none }
+.rich-note[data-empty=true] { position:relative }
+.rich-note[data-empty=true]::before { content:attr(data-placeholder); position:absolute; pointer-events:none; color:#777489 }
+.composer-tools { background:#fff; box-shadow:0 4px 10px #25243609; isolation:isolate }
+.composer-tools > button { display:grid; place-items:center }
+.composer-tools > :is([data-format=strong],[data-format=undo]) { margin-inline-start:4px }
+.music-panel { position:relative }
+.music-picker { position:absolute; z-index:12; inset-inline-start:0; width:min(390px,100%); max-height:min(420px,55dvh); overflow:auto; overscroll-behavior:contain; display:grid; gap:8px; padding:16px; border:1px solid var(--line); background:white; box-shadow:var(--shadow); border-radius:16px }
+.music-picker header,.symbol-entry,.symbol-entry [data-symbol] { display:flex; align-items:center; gap:12px; justify-content:space-between }
+.music-picker button { border:0; background:transparent; color:var(--purple-dark); min-height:42px; padding:6px 10px; border-radius:8px; cursor:pointer }
+.music-picker button:hover { background:var(--lavender) }
+.symbol-entry [data-symbol] { flex:1; justify-content:flex-start; text-align:start }
+.symbol-entry b { min-width:40px; font:1.35rem 'Lad Music',serif }
+.symbol-entry small { color:var(--text-secondary) }
+.composer-count { margin-top:20px; text-align:end; font-variant-numeric:tabular-nums }
+@media(hover:hover) { .note-block:not(:hover):not(:focus-within) .block-menu:not([open]) { opacity:0 } }
+@media screen and (min-width:781px) {
+ .notebook-layout { display:grid; height:calc(100dvh - 124px); min-height:420px; align-items:stretch; overflow:hidden }
+ .notebook-layout .notes-sidebar { display:flex; flex-direction:column; position:static; min-height:0; overflow:auto }
+ .notebook-layout .note-list-items { min-height:100px; max-height:none; flex:1; overflow:auto }
+ .notebook-editor { min-height:0; overflow:auto; scrollbar-gutter:stable }
+ .notebook-editor .composer-tools { top:0 }
+ .note-list-fields { grid-template-columns:1fr 1fr }
+ .note-list-fields label { min-width:0 }
+}
+@media(max-width:680px) {
+ .music-picker { position:fixed; z-index:50; inset:auto 8px calc(12px + env(safe-area-inset-bottom)); width:auto; max-height:52dvh }
+ .weekday-choices { gap:4px }
+ .calendar-page .heading-actions .desktop-label { display:inline }
+ .diagnostics dl { grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px }
+}
+@media(prefers-reduced-motion:reduce) { .fold-trigger::after { transition:none!important } }

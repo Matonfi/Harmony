@@ -28,3 +28,5 @@
 /assets/*
 !/assets/NotoMusic-Regular.ttf
 !/assets/NotoMusic-OFL.txt
+!/js/disclosure.js
+!/js/calendar-plan.js

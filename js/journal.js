@@ -20,7 +20,7 @@ function calc(row){
  if(!e.required)return 'Без экзамена. Итоговая равна средней по работам.';
  if(e.weightPercent===null)return 'Укажите вес экзамена для расчёта.';
  const w=e.weightPercent;
- return '<details><summary>Расчёт итоговой</summary>Текущие работы × '+(100-w)+'% + экзамен × '+w+'%.<progress aria-label="Доля экзамена" max="100" value="'+w+'"></progress></details>';
+ return '<lad-fold><button type="button" class="fold-trigger" aria-expanded="false">Расчёт итоговой</button><span>Текущие работы × '+(100-w)+'% + экзамен × '+w+'%.</span><progress aria-label="Доля экзамена" max="100" value="'+w+'"></progress></lad-fold>';
 }
 export function journal(state,today,lowOnly){
  const r=rangeOf(state,today),rows=journalRows(state,r);

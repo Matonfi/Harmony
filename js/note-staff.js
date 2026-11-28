@@ -110,11 +110,11 @@ const number=(name,value,min,max)=>'<input type="number" data-field="'+name+'" v
 const button=(action,label)=>'<button type="button" class="button compact" data-staff="'+action+'">'+label+'</button>';
 
 export function staffControls(block){
-  return '<details class="staff-settings"><summary>Ключ, тональность, размер и такты</summary><div class="staff-fields">'+
+  return '<lad-fold class="staff-settings"><button type="button" class="fold-trigger" aria-expanded="false">Ключ, тональность, размер и такты</button><div class="staff-fields">'+
     '<label>Ключ'+select('clef',Object.entries(clefs),block.clef)+'</label>'+
     '<label>Ключевые знаки'+select('key',Array.from({length:15},(_,i)=>[i-7,i===7?'До мажор / ля минор':i<7?7-i+' ♭':i-7+' ♯']),block.key)+'</label>'+
     '<label>Доли'+number('beats',block.beats,1,12)+'</label><label>Единица доли'+select('beatUnit',[2,4,8,16].map(n=>[n,n]),block.beatUnit)+'</label>'+
-    '<label>Такты'+number('measures',block.measures,1,8)+'</label></div></details>'+
+    '<label>Такты'+number('measures',block.measures,1,8)+'</label></div></lad-fold>'+
     '<label class="staff-caption">Подпись<input type="text" data-field="caption" maxlength="2000" value="'+escape(block.caption)+'"></label>'+
     '<div class="staff-fields staff-note-controls">'+
     '<label>Длительность'+select('duration',durations.map((d,i)=>[d,durationNames[i]]),'q')+'</label>'+

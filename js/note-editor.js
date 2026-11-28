@@ -24,17 +24,19 @@ function symbols(items){
   }).join('');
 }
 const button=(cmd,label,title=label)=>'<button type="button" data-format="'+escape(cmd)+'" title="'+escape(title)+'" aria-label="'+escape(title)+'">'+label+'</button>';
-const menu=(label,content)=>'<details class="composer-menu"><summary>'+label+'</summary><div>'+content+'</div></details>';
+const menu=(label,content)=>'<lad-fold class="composer-menu"><button type="button" class="fold-trigger" aria-expanded="false">'+label+'</button><div>'+content+'</div></lad-fold>';
+const toolPaths={strong:'M6 4h6a4 4 0 0 1 0 8H6zm0 8h7a4 4 0 0 1 0 8H6z',em:'M10 4h9M5 20h9M15 4 9 20',u:'M6 3v8a6 6 0 0 0 12 0V3M4 21h16',undo:'M9 4 4 9l5 5M5 9h9a6 6 0 0 1 0 12',redo:'m15 4 5 5-5 5m4-5h-9a6 6 0 0 0 0 12'};
+const toolIcon=key=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+toolPaths[key]+'"/></svg>';
 function toolbar(){
   return '<div class="composer-tools" role="toolbar" aria-label="Форматирование">'+
     menu('Aa',[['p','Абзац'],['h1','Заголовок 1'],['h2','Заголовок 2'],['h3','Заголовок 3'],['blockquote','Цитата']].map(([tag,label])=>button('tag:'+tag,label)).join(''))+
-    button('strong','<b>B</b>','Полужирный')+button('em','<i>I</i>','Курсив')+button('u','<u>U</u>','Подчёркнутый')+
+    button('strong',toolIcon('strong'),'Полужирный')+button('em',toolIcon('em'),'Курсив')+button('u',toolIcon('u'),'Подчёркнутый')+
     menu('Списки',button('bullet','Маркированный')+button('ordered','Нумерованный')+button('nested','Увеличить отступ')+button('outdent','Уменьшить отступ')+button('block:check','Чек-лист'))+
     menu('Ещё',button('s','Зачеркнуть')+button('sup','Верхний индекс')+button('sub','Нижний индекс')+button('link','Ссылка')+
       button('clear','Очистить формат')+['left','center','right'].map((key,i)=>button('align:'+key,['По левому краю','По центру','По правому краю'][i])).join('')+
       '<span class="color-palette">'+colors.slice(0,5).map((color,i)=>button('color:'+color,'<span style="--swatch:'+color+'"></span>', ['Графит','Лаванда','Красный','Зелёный','Синий'][i])).join('')+
       button('highlight:#fff2a9','Маркер')+'</span>')+
-    button('undo','↶','Отменить')+button('redo','↷','Повторить')+'</div>';
+    button('undo',toolIcon('undo'),'Отменить')+button('redo',toolIcon('redo'),'Повторить')+'</div>';
 }
 export function downloadNote(filename,body,mime){
   const url=URL.createObjectURL(new Blob([body],{type:mime}));
@@ -56,10 +58,10 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
   if(!Array.isArray(recent)||!recent.every(x=>typeof x==='string'))recent=[];
   let lastSymbol='';
   root.innerHTML=(!preview&&incoming.legacy?'<div class="note-warning print-hide">Эта заметка сохранена в прежнем формате. Обновите другие открытые вкладки «Лада» перед редактированием. <button type="button" class="button compact" data-action="export">Скачать резервную копию</button></div>':'')+
-    (preview?'':toolbar()+'<div class="music-quick">'+symbols(common)+'</div><details class="music-panel"><summary>Музыкальные символы</summary>'+
-    '<div class="symbol-favorites"></div><button type="button" class="button compact" data-favorite>В избранное / убрать</button>'+
-    Object.entries(music).map(([key,items])=>'<section><h4>'+key+'</h4><div class="symbol-grid">'+symbols(items)+'</div></section>').join('')+'</details>')+
-    '<details class="note-outline"><summary>Поиск и оглавление</summary><label class="field">Поиск в заметке<input type="search" data-note-find></label><div class="note-outline-items"></div></details>'+
+    (preview?'':toolbar()+'<div class="music-quick">'+symbols(common)+'</div><lad-fold class="music-panel"><button type="button" class="fold-trigger" aria-expanded="false">Музыкальные символы</button>'+
+    '<div class="music-picker"><header><strong>Музыкальные символы</strong><button type="button" data-picker-close aria-label="Закрыть панель">×</button></header><input type="search" data-music-search aria-label="Поиск символа" placeholder="Название или знак"><select data-music-category aria-label="Категория">'+
+    ['Избранное','Недавние',...Object.keys(music)].map(key=>'<option>'+key+'</option>').join('')+'</select><div class="symbol-favorites"></div></div></lad-fold>')+
+    '<lad-fold class="note-outline"><button type="button" class="fold-trigger" aria-expanded="false">Поиск и оглавление</button><label class="field">Поиск в заметке<input type="search" data-note-find></label><div class="note-outline-items"></div></lad-fold>'+
     '<div class="composer-blocks"></div>'+
     (preview?'':menu('＋ Добавить блок',Object.entries(types).map(([key,label])=>button('block:'+key,label)).join('')))+
     '<p class="note-warning composer-warning" role="alert" hidden></p><p class="meta composer-count"></p>';
@@ -117,8 +119,8 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     for(const block of blocks){
       const node=document.createElement('section');node.dataset.block=block.id;
       node.className='note-block note-block-'+block.type;
-      if(!preview)node.innerHTML='<details class="block-menu composer-menu"><summary aria-label="Действия с блоком">⋯</summary><div>'+
-        button('up','Переместить выше')+button('down','Переместить ниже')+button('duplicate','Дублировать блок')+button('remove','Удалить блок')+'</div></details>';
+      if(!preview)node.innerHTML='<lad-fold class="block-menu composer-menu"><button type="button" class="fold-trigger" aria-expanded="false" aria-label="Действия с блоком">⋯</button><div>'+
+        button('up','Переместить выше')+button('down','Переместить ниже')+button('duplicate','Дублировать блок')+button('remove','Удалить блок')+'</div></lad-fold>';
       if(block.type==='staff'){
         node.insertAdjacentHTML('beforeend','<div class="staff-output" tabindex="0"></div>'+
           (preview?'<p class="staff-reading-caption">'+escape(block.caption)+'</p><button type="button" class="button compact print-hide" data-staff="svg">Экспорт SVG</button>':
@@ -132,7 +134,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
         editable.className='rich-note';
         editable.innerHTML=block.html;
         if(!preview){
-          editable.contentEditable='true';
+          editable.contentEditable='true';editable.dataset.empty=String(!editable.textContent.trim());editable.dataset.placeholder='Начните писать заметку…';
           editable.setAttribute('role','textbox');editable.setAttribute('aria-multiline','true');
           editable.setAttribute('aria-label',types[block.type]);editable.spellcheck=true;
         }
@@ -208,6 +210,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     return selection?.cloneRange();
   }
   function writeRich(element,typing=false){
+    element.dataset.empty=String(!element.textContent.trim());
     const block=blocks.find(b=>b.id===element.closest('[data-block]').dataset.block);
     if(!block)return false;
     return applyBlock({...block,html:element.innerHTML.replace(/\u200b/g,'')},{typing});
@@ -349,8 +352,16 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
   }
   function symbolGroups(){
     const group=root.querySelector('.symbol-favorites');
-    if(group)group.innerHTML='<section><h4>Избранное</h4><div class="symbol-grid">'+symbols(favorites)+'</div></section>'+
-      '<section><h4>Недавние символы</h4><div class="symbol-grid">'+symbols(recent)+'</div></section>';
+    if(!group)return;
+    const key=root.querySelector('[data-music-category]').value;
+    const q=root.querySelector('[data-music-search]').value.trim().toLowerCase();
+    const all=Object.values(music).flat(),labels=new Map(all.map(item=>[item.split(' ')[0],item]));
+    const entries=q?all.filter(item=>item.toLowerCase().includes(q)):key==='Избранное'?favorites:key==='Недавние'?recent:music[key];
+    group.innerHTML=entries.map(item=>{
+      const code=item.split(' ')[0],full=labels.get(code)||code,label=full.slice(code.length).trim()||code;
+      return '<div class="symbol-entry"><button type="button" data-symbol="'+escape(code)+'" title="'+escape(label)+'"><b>'+escape(code)+'</b><small>'+escape(label)+'</small></button>'+
+        '<button type="button" data-star="'+escape(code)+'" aria-label="Избранное · '+escape(label)+'" aria-pressed="'+favorites.includes(code)+'">'+(favorites.includes(code)?'★':'☆')+'</button></div>';
+    }).join('')||'<p class="meta">Символов пока нет.</p>';
   }
   root.addEventListener('pointerdown',event=>{
     capture();
@@ -365,9 +376,11 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     if(event.target.matches('.rich-note')){capture();writeRich(event.target,true);}
   });
   root.addEventListener('input',event=>{
+    if(event.target.matches('[data-music-search],[data-music-category]')){symbolGroups();return;}
     if(event.target.matches('[data-note-find]')){updateSummary();return;}
     if(!composing&&!event.isComposing&&event.target.matches('.rich-note')){capture();writeRich(event.target,true);}
   });
+  surface.addEventListener('click',event=>{if(!preview&&event.target===surface){const el=surface.querySelector('.note-block:last-child .rich-note');if(el)focusEnd(el);else addBlock('text');}});
   root.addEventListener('paste',event=>{
     if(!event.target.closest('.rich-note[contenteditable]'))return;
     event.preventDefault();capture();insert(event.clipboardData.getData('text/plain'));
@@ -385,14 +398,16 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     const command=target.dataset.format;
     if(command){
       if(target.closest('[data-block]'))contextual(command,target);else format(command);
-      const menu=target.closest('.composer-menu');if(menu)menu.open=false;
+      const menu=target.closest('.composer-menu');if(menu)menu.removeAttribute('open');
     }
     if(target.dataset.symbol){
       lastSymbol=target.dataset.symbol;
       insert(lastSymbol);recent=[lastSymbol,...recent.filter(s=>s!==lastSymbol)].slice(0,12);
-      remember('lad-note-symbol-recent',recent);symbolGroups();
+      remember('lad-note-symbol-recent',recent);symbolGroups();root.querySelector('.music-panel')?.removeAttribute('open');
     }
-    if(target.hasAttribute('data-favorite')){
+    if(target.hasAttribute('data-picker-close')){target.closest('lad-fold').removeAttribute('open');root.querySelector('.music-panel .fold-trigger').focus();}
+    if(target.hasAttribute('data-star')){
+      lastSymbol=target.dataset.star;
       if(!lastSymbol){notify('Сначала вставьте символ.');return;}
       favorites=favorites.includes(lastSymbol)?favorites.filter(s=>s!==lastSymbol):[...favorites,lastSymbol].slice(-20);
       remember('lad-note-symbol-favorites',favorites);symbolGroups();

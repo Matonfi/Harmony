@@ -1,7 +1,7 @@
 export const gradeScale = [
   [95,'A',4,'5'],[90,'A-',3.67,'5−'],[85,'B+',3.33,'4+'],[80,'B',3,'4'],
   [75,'B-',2.67,'4−'],[70,'C+',2.33,'3+'],[65,'C',2,'3'],[60,'C-',1.67,'3−'],
-  [55,'D+',1.33,'3−'],[50,'D',1,'3−'],[25,'FX',0.5,'2'],[0,'F',0,'2 или 1']
+  [55,'D+',1.33,'3−'],[50,'D',1,'3−'],[25,'FX',0.5,'2'],[0,'F',0,'1']
 ].map(([min,letter,gpa,mark])=>({min,letter,gpa,mark}));
 export const validPercent = n => Number.isFinite(n) && n>=0 && n<=100;
 export const category = n => validPercent(n) ? gradeScale.find(row=>n>=row.min) : null;
