@@ -1,6 +1,5 @@
 import {badge,number,journalRows,monthRange} from './grading.js';
-export const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const h=escapeHtml;
+import {escapeHtml as h,btn,textBtn,pageHeading,sectionHeading,empty,segmented} from './ui.js';
 export function preferences(state,today){
  return state.settings[0]??{id:'preferences',mode:'months',month:today.slice(0,7),months:1,startDate:today.slice(0,7)+'-01',endDate:today,periodId:null};
 }
@@ -11,27 +10,50 @@ export function rangeOf(state,today){
  return state.periods.find(x=>x.id===p.periodId&&x.startDate===range.startDate&&x.endDate===range.endDate)||state.periods.find(x=>x.startDate===range.startDate&&x.endDate===range.endDate)||range;
 }
 const rangeLabel=r=>r.name||[r.startDate,r.endDate].map(d=>d.split('-').reverse().join('.')).join(' — ');
-function notes(row){
- return (row.partial?' · неполные данные':'');
+function calculation(row,range,periods){
+ const exam=row.exam;
+ const w=exam?.weightPercent;
+ const text=!exam?'Итоговая доступна за учебный период с настроенным экзаменом.':
+   !exam.required?'Итоговая равна средней по работам.':w===null?'Укажите вес экзамена для расчёта.':
+     'Текущие работы × '+(100-w)+'% + экзамен × '+w+'%.';
+ return '<lad-fold class="journal-explanation"><button type="button" class="fold-trigger">Расчёт итоговой</button>'+
+   '<div><p>'+text+(!range.id?periods:'')+'</p>'+
+   (exam?.required&&w!==null?'<progress aria-label="Доля экзамена" max="100" value="'+w+'"></progress>':'')+'</div></lad-fold>';
 }
-function calc(row){
- const e=row.exam;
- if(!e)return 'Итоговая доступна за учебный период с настроенным экзаменом.';
- if(!e.required)return 'Без экзамена. Итоговая равна средней по работам.';
- if(e.weightPercent===null)return 'Укажите вес экзамена для расчёта.';
- const w=e.weightPercent;
- return '<lad-fold><button type="button" class="fold-trigger" aria-expanded="false">Расчёт итоговой</button><span>Текущие работы × '+(100-w)+'% + экзамен × '+w+'%.</span><progress aria-label="Доля экзамена" max="100" value="'+w+'"></progress></lad-fold>';
-}
+const columns=['Предмет','Работы','Текущая средняя','Экзамен','Итоговая','Статус'];
+const cell=(column,content,attrs='')=>'<td role="cell" data-label="'+columns[column]+'" '+attrs+'>'+content+'</td>';
 export function journal(state,today,lowOnly){
- const r=rangeOf(state,today),rows=journalRows(state,r);
- return '<div class="page-heading"><div><div class="eyebrow">Успеваемость</div><h1>Журнал</h1><p>'+h(rangeLabel(r))+'</p></div><button class="button primary" data-action="new-grade">Добавить оценку</button></div><div class="button-row journal-tools"><button class="button" data-action="journal-range">Выбрать период</button><button class="button" data-action="journal-period">Новый семестр</button>'+(r.id?'<button class="button" data-action="journal-edit-period" data-id="'+h(r.id)+'">Изменить семестр</button>':'')+'<button class="button" data-action="grade-scale">Шкала оценок</button></div><div class="tabs">'+[false,true].map(v=>'<button class="tab '+(v===lowOnly?'active':'')+'" aria-pressed="'+(v===lowOnly)+'" data-action="journal-filter" data-low="'+v+'">'+(v?'Ниже 70%':'Все')+'</button>').join('')+'</div><div class="journal-table"><div class="journal-row journal-head"><b>Предмет</b><b>Работы</b><b>Текущая средняя</b><b>Экзамен</b><b>Итоговая</b><b>Статус</b></div>'+rows.filter(x=>!lowOnly||x.low!==null).map(x=>{
- const status=x.low!==null?'Ниже 70%':x.partial?'Неполные данные':x.mean===null&&x.final===null?'Нет данных':'В норме';
- return '<article class="journal-row"><button class="text-button" data-action="subject-grades" data-id="'+h(x.subject.id)+'">'+h(x.subject.name)+'</button><span data-label="Работы">'+x.count+'</span><span data-label="Текущая средняя">'+badge(x.mean)+notes(x)+'</span><span data-label="Экзамен">'+(x.exam?.required?badge(x.exam.percent):x.exam?'Без экзамена':'—')+(r.id?'<button class="text-button" data-action="journal-exam" data-id="'+h(x.subject.id)+'">Настроить</button>':'')+'</span><span data-label="Итоговая">'+badge(x.final)+'</span><span data-label="Статус">'+status+'</span><small class="journal-explanation">'+calc(x)+(!r.id?availablePeriods(state,x.subject.id):'')+'</small></article>';
- }).join('')+(!rows.some(x=>!lowOnly||x.low!==null)?'<p class="padded">За этот период подходящих предметов нет.</p>':'')+'</div>';
+ const range=rangeOf(state,today),rows=journalRows(state,range).filter(row=>!lowOnly||row.low!==null);
+ const toolbar='<div class="toolbar journal-tools">'+
+   segmented('Фильтр журнала',[[false,'Все'],[true,'Ниже 70%']],lowOnly,'journal-filter','low')+
+   btn('Выбрать период','journal-range','','','calendar')+
+   btn('Новый семестр','journal-period','','','plus')+
+   (range.id?btn('Изменить семестр','journal-edit-period','','data-id="'+h(range.id)+'"','edit'):'')+
+   btn('Шкала оценок','grade-scale','ghost')+'</div>';
+ const heading=pageHeading('Журнал',{description:rangeLabel(range),actions:btn('Добавить оценку','new-grade','primary','','plus')});
+ if(!rows.length)return heading+toolbar+'<section class="surface">'+empty('За этот период подходящих предметов нет','',null,false,'grade')+'</section>';
+ return heading+toolbar+'<div class="table-wrap"><table class="journal-table" role="table" aria-label="Успеваемость за выбранный период">'+
+   '<thead role="rowgroup"><tr role="row">'+columns.map(label=>'<th scope="col" role="columnheader">'+label+'</th>').join('')+'</tr></thead><tbody role="rowgroup">'+
+   rows.map(row=>{
+     const id='data-id="'+h(row.subject.id)+'"';
+     const status=row.low!==null?['Ниже 70%','warning']:row.partial?['Неполные данные','neutral']:
+       row.mean===null&&row.final===null?['Нет данных','neutral']:['В норме','success'];
+     const exam=(row.exam?.required?badge(row.exam.percent):row.exam?'Без экзамена':'—')+
+       (range.id?'<div>'+btn('Настроить','journal-exam','compact ghost',id+' aria-label="Настроить экзамен по предмету '+h(row.subject.name)+'"')+'</div>':'');
+     return '<tr class="journal-row" role="row"><th scope="row" role="rowheader">'+textBtn(h(row.subject.name),'subject-grades',id)+'</th>'+
+       cell(1,row.count,'class="work-count"')+
+       cell(2,badge(row.mean)+(row.partial?'<span class="meta">Неполные данные</span>':''))+
+       cell(3,exam)+cell(4,badge(row.final)+calculation(row,range,availablePeriods(state,row.subject.id)))+
+       cell(5,'<span class="badge" data-tone="'+status[1]+'">'+status[0]+'</span>')+'</tr>';
+   }).join('')+'</tbody></table></div>';
 }
 export function attention(state,today){
- const r=rangeOf(state,today),rows=journalRows(state,r).filter(x=>x.low!==null);
- return '<section class="surface padded attention-panel"><h2>Требуют внимания</h2><p class="meta">Результаты ниже 70% · '+h(rangeLabel(r))+'</p>'+rows.slice(0,3).map(x=>'<article><button class="text-button" data-action="subject-grades" data-id="'+h(x.subject.id)+'">'+h(x.subject.name)+'</button><p>'+(x.mean!==null&&!x.partial&&x.mean<70?'Текущая '+badge(x.mean)+' ':'')+(x.final!==null&&x.final<70?'Итоговая '+badge(x.final):'')+'</p><small>До 70% — '+number(70-x.low)+' п. п.</small></article>').join('')+(!rows.length?'<p>Нет подтверждённых результатов ниже ориентира.</p>':'')+'<button class="text-button" data-action="navigate" data-view="journal">Открыть журнал</button></section>';
+ const range=rangeOf(state,today),rows=journalRows(state,range).filter(row=>row.low!==null);
+ return '<section class="panel attention-panel">'+sectionHeading('Требуют внимания',textBtn('Журнал','navigate','data-view="journal"'),'Ниже 70% · '+rangeLabel(range))+
+   (rows.length?rows.slice(0,3).map(row=>'<article>'+textBtn(h(row.subject.name),'subject-grades','data-id="'+h(row.subject.id)+'"')+
+     '<div class="button-row">' +(row.mean!==null&&!row.partial&&row.mean<70?'<span class="meta">Текущая '+badge(row.mean)+'</span>':'')+
+     (row.final!==null&&row.final<70?'<span class="meta">Итоговая '+badge(row.final)+'</span>':'')+'</div><p class="meta">До 70% — '+number(70-row.low)+' п. п.</p></article>').join(''):
+     '<p class="meta">Нет подтверждённых результатов ниже 70%.</p>')+'</section>';
 }
 
 function availablePeriods(state,subjectId){

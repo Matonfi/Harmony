@@ -1,8 +1,9 @@
 import {monthRange} from './grading.js';
-import {escapeHtml as h,preferences,rangeOf} from './journal.js';
+import {preferences,rangeOf} from './journal.js';
+import {escapeHtml as h,field as labeledField} from './ui.js';
 export function journalForms(state,today,openModal,action,id){
  const p=preferences(state,today),range=rangeOf(state,today);
- const field=(name,label,type,value='',extra='')=>'<label class="field"><span>'+label+'</span><input name="'+name+'" type="'+type+'" value="'+h(value)+'" '+extra+'></label>';
+ const field=(name,label,type,value='',extra='')=>labeledField(label,'<input name="'+name+'" type="'+type+'" value="'+h(value)+'" '+extra+'>');
  const actions=label=>'<p id="form-error" class="form-error" role="alert" hidden></p>'+
    '<div class="modal-footer"><button type="button" class="button" data-action="close-modal">Отмена</button>'+
    '<button type="submit" class="button primary">'+label+'</button></div>';

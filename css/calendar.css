@@ -1,0 +1,153 @@
+/* Day agenda, week/month grid, recurring schedule, and attendance. */
+.calendar-top,.calendar-period,.period-controls,.calendar-selection,.agenda-week-header,.agenda-next {
+  display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2);
+}
+.calendar-top {justify-content: space-between; margin-block: var(--space-4);}
+.calendar-period h2 {margin-inline-end: var(--space-2); font-weight: 620; font-size: var(--type-section);}
+.calendar-period h2::first-letter {text-transform: uppercase;}
+.period-controls .icon-button {min-width: 32px;}
+.calendar-taskbar {margin-block-end: var(--space-4);}
+.calendar-selection {margin-block-end: var(--space-4);}
+.calendar-selection input {width: auto;}
+.calendar-selection output {font-size: var(--type-caption); color: var(--purple-dark);}
+.calendar-selection output:empty {display: none;}
+.plan-preview,.period-preview {
+  display: block; padding: var(--space-3); background: var(--neutral-bg); color: var(--ink); border-radius: var(--control-radius);
+}
+.weekday-choices {display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);}
+.weekday-choices label {display: inline-flex; align-items: center; gap: var(--space-1); min-height: 44px; padding: 0 var(--space-2); border-radius: var(--radius-small); background: var(--neutral-bg);}
+.weekday-choices label:has(:checked) {background: var(--lavender);}
+
+.agenda-navigation {display: grid; gap: var(--space-3); margin-block-end: var(--space-4); padding-block-end: var(--space-4); border-bottom: 1px solid var(--line);}
+.agenda-week-header {justify-content: space-between;}
+.agenda-days {display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: var(--space-1);}
+.agenda-days button {
+  min-width: 0; min-height: 48px; padding: var(--space-1); border: 1px solid transparent; border-radius: var(--control-radius);
+  display: grid; justify-items: center; align-content: center; background: var(--neutral-bg); color: var(--muted); font-size: var(--type-caption);
+}
+.agenda-days button strong {font-weight: 630; color: var(--ink); font-size: var(--type-card); font-variant-numeric: tabular-nums;}
+.agenda-days button:hover {background: var(--surface-active);}
+.agenda-days button[aria-current=date] strong {text-decoration: underline; text-underline-offset: 3px;}
+.agenda-days button[aria-pressed=true] {background: var(--lavender); border-color: var(--purple); color: var(--purple-dark);}
+.agenda-next {
+  width: 100%; margin-block-end: var(--space-3); padding: var(--space-2) var(--space-3);
+  background: var(--neutral-bg); color: var(--ink); border: 1px solid transparent; border-radius: var(--control-radius); text-align: start;
+}
+.agenda-next:hover {background: var(--surface-hover); border-color: var(--neutral-border);}
+.agenda-next time {color: var(--muted); font-variant-numeric: tabular-nums;}
+.agenda-header-count {margin-block: var(--space-1) var(--space-2);}
+.agenda-lesson,.schedule-item {
+  display: grid; grid-template-columns: 54px minmax(0,1fr); gap: var(--space-2) var(--space-3); padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.agenda-lesson:has(.mark-trigger) {grid-template-columns: 54px minmax(0,1fr) auto;}
+.agenda-lesson .mark-trigger {align-self: start; margin-block-start: var(--space-1);}
+.agenda-lesson:last-child,.schedule-item:last-child {border-bottom: 0;}
+.agenda-lesson > time,.schedule-time {padding-top: var(--space-2); font-size: var(--type-control); font-weight: 580; font-variant-numeric: tabular-nums;}
+.agenda-lesson time small,.schedule-time small {display: block; color: var(--muted); font-weight: 400; font-size: var(--type-caption);}
+.agenda-lesson > lad-fold,.schedule-event {
+  min-width: 0; border-inline-start: 3px solid var(--subject-color,var(--purple));
+}
+.agenda-lesson .fold-trigger {padding-inline: var(--space-3);}
+.lesson-heading {min-width: 0; flex: 1;}
+.lesson-heading strong,.lesson-heading small {display: block; overflow-wrap: anywhere;}
+.lesson-heading small {font-size: var(--type-caption); color: var(--muted); font-weight: 400;}
+.lesson-details {display: grid; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-1);}
+.lesson-details h4 {margin-bottom: var(--space-1);}
+.lesson-details .task-row {padding-inline: 0;}
+.lesson-management {padding-top: var(--space-2); border-top: 1px solid var(--line);}
+.agenda-lesson .mark-trigger {grid-column: 3; justify-self: start; padding-block: 0;}
+.cancelled-lessons {margin-top: var(--space-2);}
+.schedule-event {display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); background: var(--neutral-bg); color: var(--ink); border-block: 0; border-inline-end: 0; border-radius: 0 var(--radius-small) var(--radius-small) 0; text-align: start; overflow-wrap: anywhere;}
+.schedule-event:hover {background: var(--surface-hover);}
+.schedule-template {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,246px),1fr)); gap: var(--space-3);}
+.schedule-template > section h2 {font-size: var(--type-card);}
+.schedule-rule {
+  width: 100%; display: grid; gap: var(--space-1); min-height: 44px; padding: var(--space-2) var(--space-3);
+  background: var(--neutral-bg); color: var(--ink); text-align: start; border: 0;
+  border-inline-start: 3px solid var(--subject-color,var(--purple)); border-radius: 0 var(--radius-small) var(--radius-small) 0; overflow-wrap: anywhere;
+}
+.schedule-rule + .schedule-rule {margin-top: var(--space-2);}
+.schedule-rule:hover {background: var(--surface-hover);}
+.schedule-rule :is(small,time) {font-size: var(--type-caption); color: var(--muted); font-variant-numeric: tabular-nums;}
+.schedule-rule small:empty {display: none;}
+.attendance-row {grid-template-columns: minmax(112px,1fr) minmax(0,2fr) minmax(128px,1fr); align-items: center; gap: var(--space-2);}
+.attendance-row :is(strong,small) {display: block;}
+.attendance-row .button-row {justify-content: flex-start;}
+.attendance-list,.extra-week {margin-block-start: var(--space-4);}
+.attendance-explanation {margin-block-start: var(--space-2);}
+
+.lesson-badge.badge-scheduled {background: var(--neutral-bg); color: var(--muted);}
+.badge-present {background: var(--success-bg); color: var(--success);}
+.badge-sick,.day-sick {background: var(--warning-bg); color: var(--warning);}
+.badge-absent,.day-absent {background: var(--error-bg); color: var(--danger);}
+.badge-cancelled,.day-rest,.day-holiday {background: var(--cancelled-bg); color: var(--cancelled);}
+.badge-moved {background: var(--moved-bg); color: var(--moved);}
+
+.calendar-week,.calendar-month {background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius);}
+.calendar-week {display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); align-items: stretch;}
+.week-day {display: flex; flex-direction: column; min-width: 0; padding: var(--space-1);}
+.week-day + .week-day {border-inline-start: 1px solid var(--line);}
+.week-day-header {display: flex; align-items: center; gap: var(--space-1); width: 100%; min-height: 40px; padding: var(--space-1); border: 0; border-radius: var(--radius-small); background: transparent; text-align: start;}
+.week-day-header small {font-size: var(--type-caption); color: var(--muted);}
+.week-day-header strong,.month-number {display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: var(--radius-small); font-size: var(--type-control); font-variant-numeric: tabular-nums;}
+.is-today .week-day-header strong,.is-today .month-number {background: var(--purple); color: var(--on-accent);}
+.week-day-events {display: grid; gap: var(--space-1); margin-block: var(--space-2);}
+.week-day-events:empty {display: none;}
+.week-event,.week-task,.week-add {
+  min-width: 0; width: 100%; padding: var(--space-2); border-radius: var(--radius-small); border: 1px solid transparent;
+  background: var(--neutral-bg); color: var(--ink); text-align: start; font-size: var(--type-caption); overflow-wrap: anywhere;
+}
+.week-event {display: grid; gap: var(--space-1); border-inline-start: 3px solid var(--subject-color); border-radius: 0 var(--radius-small) var(--radius-small) 0;}
+.week-event strong {font-size: var(--type-control); line-height: 1.35;}
+.week-event .lesson-badge,.day-status {font-size: .75rem;}
+.event-time,.event-room {color: var(--muted); font-variant-numeric: tabular-nums;}
+.week-task,.week-add {display: flex; align-items: center; gap: var(--space-1); min-height: 36px;}
+.week-add {justify-content: center; border: 1px dashed var(--line); background: transparent; color: var(--purple-dark);}
+.week-event:hover,.week-task:hover,.week-add:hover,.week-day-header:hover {background: var(--surface-hover); border-color: var(--neutral-border);}
+.week-plus {margin-top: auto;}
+.month-head,.month-grid {display: grid; grid-template-columns: repeat(7,minmax(0,1fr));}
+.month-head {padding: var(--space-2) 0; color: var(--muted); text-align: center; font-size: var(--type-caption);}
+.month-cell {
+  display: grid; align-content: start; gap: 2px; min-width: 0; min-height: 92px; padding: var(--space-1);
+  border: 0; border-top: 1px solid var(--line); border-inline-end: 1px solid var(--line); background: transparent; color: var(--ink); text-align: start;
+}
+.month-cell:nth-child(7n) {border-inline-end: 0;}
+.month-cell.outside {background: var(--neutral-bg); color: var(--muted);}
+.month-cell:hover {background: var(--surface-hover);}
+.month-cell.chosen-date,.week-day-header.chosen-date {box-shadow: inset 0 0 0 2px var(--purple); background: var(--lavender);}
+.month-cell,.week-day-header {user-select: none;}
+.month-cell .day-status {display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: var(--space-1);}
+.month-chip {
+  display: block; min-width: 0; padding-inline: var(--space-1); border-radius: 4px;
+  color: var(--ink); background: var(--neutral-bg); border-inline-start: 2px solid var(--subject-color);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--type-caption);
+}
+.month-more {font-size: .72rem; color: var(--muted);}
+.calendar-legend {display: flex; flex-wrap: wrap; gap: var(--space-3); margin-block-start: var(--space-3); color: var(--muted); font-size: var(--type-caption);}
+.calendar-legend span {display: inline-flex; align-items: center; gap: var(--space-1);}
+@media (max-width: 1160px) {
+  .calendar-week {grid-template-columns: minmax(0,1fr);}
+  .week-day {display: grid; grid-template-columns: 62px minmax(0,1fr) auto; align-items: start; gap: var(--space-2); padding: var(--space-2);}
+  .week-day + .week-day {border-inline-start: 0; border-top: 1px solid var(--line);}
+  .week-day-events {grid-column: 2; margin-block: 0;}
+  .week-plus {grid-column: 3; width: 40px; margin-top: 0;}
+}
+@media (max-width: 680px) {
+  .calendar-period h2 {width: 100%;}
+  .calendar-period .icon-button,.week-plus {width: 44px;}
+  .calendar-selection {gap: var(--space-1);}
+  .agenda-week-header {align-items: flex-start;}
+  .agenda-lesson,.schedule-item,.agenda-lesson:has(.mark-trigger) {grid-template-columns: 44px minmax(0,1fr); gap: var(--space-2);}
+  .agenda-lesson .fold-trigger {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-2);}
+  .agenda-lesson .fold-trigger::after {grid-area:1 / 2;}
+  .agenda-lesson .fold-trigger .lesson-badge {grid-column:1;}
+  .agenda-lesson .mark-trigger {grid-column:2;margin:0;}
+  .attendance-row {grid-template-columns: minmax(0,1fr);}
+  .week-day {grid-template-columns: 52px minmax(0,1fr) 44px; gap: var(--space-1);}
+  .week-add,.week-task {min-height: 44px;}
+  .month-cell {min-height: 74px; padding: 2px;}
+  .month-chip {height: 4px; width: 80%; padding: 0; color: transparent; border: 0; background: var(--subject-color);}
+  .month-more {font-size: .64rem;}
+  .month-cell .day-status {font-size: .61rem;}
+}

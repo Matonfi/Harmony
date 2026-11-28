@@ -110,7 +110,8 @@ const number=(name,value,min,max)=>'<input type="number" data-field="'+name+'" v
 const button=(action,label)=>'<button type="button" class="button compact" data-staff="'+action+'">'+label+'</button>';
 
 export function staffControls(block){
-  return '<lad-fold class="staff-settings"><button type="button" class="fold-trigger" aria-expanded="false">Ключ, тональность, размер и такты</button><div class="staff-fields">'+
+  return '<lad-fold class="staff-editor"><button type="button" class="fold-trigger">Инструменты нотации</button><div>'+
+    '<lad-fold class="staff-settings"><button type="button" class="fold-trigger" aria-expanded="false">Ключ, тональность, размер и такты</button><div class="staff-fields">'+
     '<label>Ключ'+select('clef',Object.entries(clefs),block.clef)+'</label>'+
     '<label>Ключевые знаки'+select('key',Array.from({length:15},(_,i)=>[i-7,i===7?'До мажор / ля минор':i<7?7-i+' ♭':i-7+' ♯']),block.key)+'</label>'+
     '<label>Доли'+number('beats',block.beats,1,12)+'</label><label>Единица доли'+select('beatUnit',[2,4,8,16].map(n=>[n,n]),block.beatUnit)+'</label>'+
@@ -126,7 +127,7 @@ export function staffControls(block){
     '<label>Функция или ступень<input data-field="label" maxlength="80" placeholder="T, V₇, D7"></label></div>'+
     '<div class="staff-actions">'+button('add','Добавить ноту')+button('edit','Изменить выбранную')+button('copy','Дублировать')+
       button('remove','Удалить выбранную')+button('label','Подписать позицию')+button('svg','Экспорт SVG')+'</div>'+
-    '<p class="meta">Нажмите на стан или выберите высоту и позицию. Режим аккорда сохраняет текущую ритмическую позицию.</p>';
+    '<p class="meta">Нажмите на стан или выберите высоту и позицию. Режим аккорда сохраняет текущую ритмическую позицию.</p></div></lad-fold>';
 }
 
 export function bindStaff(node,block,commit,download){
@@ -191,14 +192,16 @@ export function bindStaff(node,block,commit,download){
     }
   }
   if(editing){
+    const editor=node.querySelector('.staff-editor');
     output.addEventListener('click',event=>{
       const existing=event.target.closest('[data-note]');
-      if(existing){pick(block.notes.find(note=>note.id===existing.dataset.note));return;}
+      if(existing){editor.setAttribute('open','');pick(block.notes.find(note=>note.id===existing.dataset.note));return;}
       const svg=output.querySelector('svg'),point=svg.createSVGPoint(),matrix=svg.getScreenCTM();
       if(!matrix)return;
       point.x=event.clientX;point.y=event.clientY;
       const {x,y}=point.matrixTransform(matrix.inverse());
       if(x<barStart||y<svg.viewBox.baseVal.y||y>svg.viewBox.baseVal.y+svg.viewBox.baseVal.height)return;
+      editor.setAttribute('open','');
       const clickedMeasure=Math.min(block.measures-1,Math.floor((x-barStart)/barWidth));
       if(!field('chord').checked){
         const slot=Math.max(0,(x-barStart-clickedMeasure*barWidth-16)/185)*measureLength(block);

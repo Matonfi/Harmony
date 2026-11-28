@@ -11,7 +11,7 @@
   const densityOptions={comfortable:'Комфортная',compact:'Компактная'};
   const sizeOptions={normal:'Обычный',large:'Увеличенный',largest:'Крупный'};
   const defaults={theme:'system',accent:'theme',density:'comfortable',size:'normal',motion:false,score:false};
-  const key='lad-appearance-v1',root=document.documentElement,scheme=matchMedia('(prefers-color-scheme:dark)');
+  const root=document.documentElement,key=root.dataset.appearanceKey||'lad-appearance-v1',scheme=matchMedia('(prefers-color-scheme:dark)');
   let prefs={...defaults},busy=false;
   try{
     const saved=JSON.parse(localStorage.getItem(key));

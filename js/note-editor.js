@@ -1,3 +1,4 @@
+import {icon} from './ui.js';
 import {decision,confirmAction} from './feedback.js';
 import {bodyBytes,bodyLimit,cleanHtml,colors,decodeBody,encodeBody,escape,makeBlock,plainBody,safeLink,uid} from './note-content.js';
 import {bindStaff,renderStaff,staffControls} from './note-staff.js';
@@ -29,7 +30,7 @@ const menu=(label,content)=>'<lad-fold class="composer-menu"><button type="butto
 const toolPaths={strong:'M6 4h6a4 4 0 0 1 0 8H6zm0 8h7a4 4 0 0 1 0 8H6z',em:'M10 4h9M5 20h9M15 4 9 20',u:'M6 3v8a6 6 0 0 0 12 0V3M4 21h16',undo:'M9 4 4 9l5 5M5 9h9a6 6 0 0 1 0 12',redo:'m15 4 5 5-5 5m4-5h-9a6 6 0 0 0 0 12'};
 const toolIcon=key=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+toolPaths[key]+'"/></svg>';
 function toolbar(){
-  return '<div class="composer-tools" role="toolbar" aria-label="Форматирование">'+
+  return '<div class="composer-tools" role="group" aria-label="Инструменты заметки"><div class="tool-group" role="group" aria-label="Стиль текста">'+
     menu('Aa',[['p','Абзац'],['h1','Заголовок 1'],['h2','Заголовок 2'],['h3','Заголовок 3'],['blockquote','Цитата']].map(([tag,label])=>button('tag:'+tag,label)).join(''))+
     button('strong',toolIcon('strong'),'Полужирный')+button('em',toolIcon('em'),'Курсив')+button('u',toolIcon('u'),'Подчёркнутый')+
     menu('Списки',button('bullet','Маркированный')+button('ordered','Нумерованный')+button('nested','Увеличить отступ')+button('outdent','Уменьшить отступ')+button('block:check','Чек-лист'))+
@@ -37,7 +38,9 @@ function toolbar(){
       button('clear','Очистить формат')+['left','center','right'].map((key,i)=>button('align:'+key,['По левому краю','По центру','По правому краю'][i])).join('')+
       '<span class="color-palette">'+colors.slice(0,5).map((color,i)=>button('color:'+color,'<span style="--swatch:'+color+'"></span>', ['Графит','Лаванда','Красный','Зелёный','Синий'][i])).join('')+
       button('highlight:#fff2a9','Маркер')+'</span>')+
-    button('undo',toolIcon('undo'),'Отменить')+button('redo',toolIcon('redo'),'Повторить')+'</div>';
+    '</div><div class="tool-group" role="group" aria-label="История правок">'+
+    button('undo',toolIcon('undo'),'Отменить')+button('redo',toolIcon('redo'),'Повторить')+
+    '</div><div class="tool-group note-inserts" role="group" aria-label="Вставка и поиск"></div></div>';
 }
 export function downloadNote(filename,body,mime){
   const url=URL.createObjectURL(new Blob([body],{type:mime}));
@@ -64,7 +67,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     ['Избранное','Недавние',...Object.keys(music)].map(key=>'<option>'+key+'</option>').join('')+'</select><div class="symbol-favorites"></div></div></lad-fold>')+
     '<lad-fold class="note-outline"><button type="button" class="fold-trigger" aria-expanded="false">Поиск и оглавление</button><label class="field">Поиск в заметке<input type="search" placeholder="Найти слово или обозначение" data-note-find></label><div class="note-outline-items"></div></lad-fold>'+
     '<div class="composer-blocks"></div>'+
-    (preview?'':menu('＋ Добавить блок',Object.entries(types).map(([key,label])=>button('block:'+key,label)).join('')))+
+    (preview?'':menu(icon('plus','sm')+'<span>Блок</span>',Object.entries(types).map(([key,label])=>button('block:'+key,label)).join('')))+
     '<p class="note-warning composer-warning" role="alert" hidden></p><p class="meta composer-count"></p>';
   const tools=root.querySelector('.composer-tools');
   const outline=root.querySelector('.note-outline');
@@ -77,7 +80,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     const picker=root.querySelector('.music-panel');
     picker.querySelector('.music-picker header').after(root.querySelector('.music-quick'));
     const trigger=picker.querySelector('.fold-trigger');
-    trigger.textContent='♫';trigger.title='Музыкальные символы';trigger.setAttribute('aria-label',trigger.title);
+    trigger.innerHTML=icon('music','sm');trigger.title='Музыкальные символы';trigger.setAttribute('aria-label',trigger.title);
     picker.classList.add('composer-menu');
     const panel=picker.querySelector('.music-picker');
     panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Музыкальная клавиатура');
@@ -92,8 +95,11 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
         panel.showPopover();
       }).observe(picker,{attributes:true,attributeFilter:['open']});
     }
-    tools.append(root.querySelector('.composer-blocks + .composer-menu'),picker,outline);
-    const find=outline.querySelector('.fold-trigger');find.textContent='Поиск';find.title='Поиск и оглавление';
+    const blocksMenu=root.querySelector('.composer-blocks + .composer-menu');
+    const add=blocksMenu.querySelector('.fold-trigger');add.title='Добавить блок';add.setAttribute('aria-label',add.title);
+    tools.querySelector('.note-inserts').append(blocksMenu,picker,outline);
+    const find=outline.querySelector('.fold-trigger');find.innerHTML=icon('search','sm');find.title='Поиск и оглавление';
+    find.setAttribute('aria-label',find.title);
     for(const b of tools.querySelectorAll('.fold-trigger'))if(!b.title)b.title=b.textContent;
   }
   const surface=root.querySelector('.composer-blocks');
