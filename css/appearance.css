@@ -122,6 +122,7 @@ html .button.primary,html .mobile-add {background:var(--purple);color:var(--on-a
 #decision input {width:100%;padding:10px;margin-top:16px}
 #decision .modal-footer,#modal[data-size=compact] .modal-footer {justify-content:center;border:0}
 :is(#decision,#modal) .modal-footer {gap:8px 10px;margin-top:20px;padding-top:0}
+#modal:not([data-size=compact]) .modal-footer {padding-top:var(--space-4)}
 :is(#modal,#decision) .modal-footer .button {min-height:44px;width:auto}
 #modal .modal-body {min-height:0;overflow:auto;overscroll-behavior:contain}
 #modal .modal-header {flex:none}
