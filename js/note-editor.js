@@ -62,7 +62,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     (preview?'':toolbar()+'<div class="music-quick">'+symbols(common)+'</div><lad-fold class="music-panel"><button type="button" class="fold-trigger" aria-expanded="false">Музыкальные символы</button>'+
     '<div class="music-picker"><header><strong>Музыкальные символы</strong><button type="button" data-picker-close aria-label="Закрыть панель">×</button></header><input type="search" data-music-search aria-label="Поиск символа" placeholder="Название или знак"><select data-music-category aria-label="Категория">'+
     ['Избранное','Недавние',...Object.keys(music)].map(key=>'<option>'+key+'</option>').join('')+'</select><div class="symbol-favorites"></div></div></lad-fold>')+
-    '<lad-fold class="note-outline"><button type="button" class="fold-trigger" aria-expanded="false">Поиск и оглавление</button><label class="field">Поиск в заметке<input type="search" data-note-find></label><div class="note-outline-items"></div></lad-fold>'+
+    '<lad-fold class="note-outline"><button type="button" class="fold-trigger" aria-expanded="false">Поиск и оглавление</button><label class="field">Поиск в заметке<input type="search" placeholder="Найти слово или обозначение" data-note-find></label><div class="note-outline-items"></div></lad-fold>'+
     '<div class="composer-blocks"></div>'+
     (preview?'':menu('＋ Добавить блок',Object.entries(types).map(([key,label])=>button('block:'+key,label)).join('')))+
     '<p class="note-warning composer-warning" role="alert" hidden></p><p class="meta composer-count"></p>';
@@ -108,7 +108,7 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
     if(size>bodyLimit*.9&&warning.hidden){warning.textContent='Заметка близка к лимиту. Экспортируйте копию или разделите материал.';warning.hidden=false;}
     const query=root.querySelector('[data-note-find]').value.trim().toLocaleLowerCase('ru');
     const entries=[];
-    for(const node of surface.children){
+    for(const node of surface.querySelectorAll(':scope > [data-block]')){
       const headings=[...node.querySelectorAll('.rich-note :is(h1,h2,h3)')];
       if(!query){
         headings.forEach((heading,i)=>{if(heading.textContent.trim())entries.push([node.dataset.block,i,heading.textContent.trim()]);});
@@ -174,6 +174,9 @@ export function mountNote(root,note,{preview,onSave,notify,history}){
         if(block.id===focusId&&!preview)requestAnimationFrame(()=>focusEnd(editable));
       }
       surface.append(node);
+    }
+    if(preview&&blocks.every(b=>b.type==='text')&&!plainBody(blocks).trim()){
+      const hint=document.createElement('p');hint.className='meta';hint.textContent='Заметка пока пуста. Нажмите «Редактировать», чтобы начать.';surface.append(hint);
     }
     updateSummary();
   }

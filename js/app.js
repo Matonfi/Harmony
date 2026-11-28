@@ -60,9 +60,9 @@ const LEGACY='lad-theory-personal-v1';
   function score(value){return value==null?'—':value.toFixed(2).replace('.',',');}
   function subject(id){return state.subjects.find(function(s){return s.id===id;})||null;}
   function subjectName(id){var s=subject(id);return s?s.name:'Без предмета';}
-  function subjectColor(id){var s=subject(id);return s?s.color:'#9b87ae';}
+  function subjectColor(id){var s=subject(id);return s?s.color:'var(--muted)';}
   function colorAttr(id){return 'style="--subject-color:'+subjectColor(id)+'"';}
-  function subjectPill(id){return '<span class="chip" '+colorAttr(id)+'>'+esc(subjectName(id))+'</span>';}
+  function subjectPill(id){if(!subject(id))return '<span class="chip neutral">Без предмета</span>';return '<span class="chip" '+colorAttr(id)+'>'+esc(subjectName(id))+'</span>';}
   function noteInfo(note){
     const prior=noteIndex.get(note);
     if(prior?.body===note.body)return prior;
@@ -151,7 +151,7 @@ const LEGACY='lad-theory-personal-v1';
   }
   function dayStatusLine(date){
     const day=D.dayOverride(state,date);
-    return day?'<span class="day-status">'+D.dayLabels[day.status]+(day.comment?' · '+esc(day.comment):'')+'</span>':'';
+    return day?'<span class="day-status day-'+esc(day.status)+'">'+D.dayLabels[day.status]+(day.comment?' · '+esc(day.comment):'')+'</span>':'';
   }
   function weekStrip(date){
     const start=D.dateKey(D.startOfWeek(date));
@@ -226,7 +226,7 @@ const LEGACY='lad-theory-personal-v1';
     return '<div class="page-heading"><div><div class="eyebrow">Моя учёба</div><h1>Предметы</h1><p>Каждая дисциплина — своя тетрадь, задания и результаты.</p></div><div class="heading-actions">'+btn('<span class="desktop-label" aria-hidden="true">Добавить предмет</span><span class="sr-only">Добавить предмет</span>','new-subject','primary','','plus')+'</div></div><div class="subject-grid full">'+[...activeSubjects(),...state.subjects.filter(s=>s.archived)].map(subjectCard).join('')+'<button class="subject-create" data-action="new-subject">'+icon('plus')+'Добавить предмет</button></div><div class="scale-box" style="margin-top:25px">На карточке показана средняя по точным процентам работ. Каждый предмет хранит свои заметки, задания и расписание.</div>';
   }
   function noteRows(notes){
-    return notes.map(function(n){return '<button class="note-row" data-action="open-note" data-id="'+esc(n.id)+'"><span class="note-row-symbol">'+icon('note')+'</span><span class="note-row-content"><h3>'+esc(n.title||'Без названия')+'</h3><span class="meta"><span>'+updatedLabel(n)+'</span><span>'+plural(wordCount(n.body),'слово','слова','слов')+'</span></span></span>'+(n.pinned?'<span class="pin">'+icon('pin','sm')+'</span>':'')+'</button>';}).join('');
+    return notes.map(function(n){return '<button class="note-row" data-action="open-note" data-id="'+esc(n.id)+'"><span class="note-row-symbol">'+icon('note')+'</span><span class="note-row-content"><h3>'+esc(n.title||'Без названия')+'</h3><span class="meta"><span>'+updatedLabel(n)+'</span><span>'+plural(noteInfo(n).text.trim().split(/\s+/u).filter(Boolean).length,'слово','слова','слов')+'</span></span></span>'+(n.pinned?'<span class="pin">'+icon('pin','sm')+'</span>':'')+'</button>';}).join('');
   }
   function renderSubject(){
     var s=subject(ui.subjectId);if(!s){ui.view='subjects';return renderSubjects();}

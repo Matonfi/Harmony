@@ -96,8 +96,8 @@ export function renderStaff(block,selected=''){
   const key=keyPitches(block);
   key.forEach((pitch,index)=>{svg+=glyph(block.key>0?'sharp':'flat',53+index*11,yFor(block,pitch));});
   const timeX=64+11*key.length;
-  svg+='<text x="'+timeX+'" y="'+(yBottom-22)+'" font-family="serif" font-weight="bold" font-size="19">'+block.beats+
-    '</text><text x="'+timeX+'" y="'+(yBottom-2)+'" font-family="serif" font-weight="bold" font-size="19">'+block.beatUnit+'</text>';
+  svg+='<text fill="currentColor" x="'+timeX+'" y="'+(yBottom-22)+'" font-family="serif" font-weight="bold" font-size="19">'+block.beats+
+    '</text><text fill="currentColor" x="'+timeX+'" y="'+(yBottom-2)+'" font-family="serif" font-weight="bold" font-size="19">'+block.beatUnit+'</text>';
   for(let measure=0;measure<block.measures;measure++){
     for(const [tick,notes] of rhythmicPositions(block,measure))svg+=renderPosition(block,measure,tick,notes,selected);
   }

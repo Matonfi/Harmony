@@ -127,7 +127,7 @@
 .staff-fields .staff-check { display: flex; align-items: center; gap: 6px; }
 .staff-rhythm { font-size: .8rem; }
 .staff-reading-caption { color: var(--text-secondary); margin: 4px 0; }
-.note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: var(--lavender); color: #714705; }
+.note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: var(--lavender); color: var(--warning); }
 .note-warning button { margin: 4px; }
 .composer-count { margin-block: 12px 3px; }
 .note-templates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,192px),1fr)); gap: 8px; margin-bottom: 12px; }
@@ -276,7 +276,7 @@ lad-fold:not(.composer-menu)[open] > .fold-trigger::after { content:''; transfor
 .block-menu [data-format=remove]::before { content: '×'; color: inherit; }
 .block-menu [data-format]:is(:hover,:focus-visible) { background: var(--lavender); }
 .block-menu [data-format]:focus-visible { outline: 2px solid var(--purple); outline-offset: -2px; }
-.block-menu [data-format=remove] { color: #a43042; margin-top: 3px; }
+.block-menu [data-format=remove] { color: var(--danger); margin-top: 3px; }
 .block-menu [data-format=remove]:is(:hover,:focus-visible) { background: var(--lavender); }
 @media (pointer: coarse) { .block-menu [data-format] { min-height: 44px; } }
 
