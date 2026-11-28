@@ -83,13 +83,13 @@ const LEGACY='lad-theory-personal-v1';
     clearTimeout(saveTimer);saveTimer=null;
     if(session){try{database?.save();return true;}catch(e){notify(firebaseMessage(e),'error');return false;}}
     if(invalidLocalData){toast('Исходный файл повреждён. Новые записи можно скачать в JSON.');return false;}
-    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageProblem=false;var el=document.getElementById('save-status');if(el)el.textContent='Сохранено в браузере';return true;}
-    catch(e){storageProblem=true;var el=document.getElementById('save-status');if(el)el.textContent='Не сохранено · скачай копию';toast('Браузер не сохранил изменения. Скачай копию в настройках.');return false;}
+    try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));storageProblem=false;updateSidebarSync('Сохранено в браузере');var el=document.getElementById('save-status');if(el)el.textContent='Сохранено в браузере';return true;}
+    catch(e){storageProblem=true;updateSidebarSync('Ошибка сохранения');var el=document.getElementById('save-status');if(el)el.textContent='Не сохранено · скачай копию';toast('Браузер не сохранил изменения. Скачай копию в настройках.');return false;}
   }
   function queueSave(){if(session){
     cloudStatus='Сохранение…';
     cloudInfo={...cloudInfo,pending:true};
-    document.querySelector('#sidebar-storage-status').textContent=cloudStatus;
+    updateSidebarSync(cloudStatus);
     document.querySelector('#top-storage-status').textContent=cloudStatus;
     refreshProfileStatus();
   }clearTimeout(saveTimer);var el=document.getElementById('save-status');if(el)el.textContent='Сохраняется…';saveTimer=setTimeout(persist,800);}
@@ -100,9 +100,12 @@ const LEGACY='lad-theory-personal-v1';
   }
   function activeSubjects(){return state.subjects.filter(s=>!s.archived).sort((a,b)=>(a.order??0)-(b.order??0));}
   function renderNav(){
-    document.getElementById('desktop-nav').innerHTML=navItems.map(function(n){var active=ui.view===n.id||(ui.view==='subject'&&n.id==='subjects');return '<button class="nav-item" data-action="navigate" data-view="'+n.id+'"'+(active?' aria-current="page"':'')+'>'+icon(n.icon)+'<span>'+n.name+'</span>'+(n.id==='notes'?'<span class="nav-count">'+state.notes.length+'</span>':'')+'</button>';}).join('');
+    document.getElementById('desktop-nav').innerHTML=navItems.map(function(n){var active=ui.view===n.id||(ui.view==='subject'&&n.id==='subjects');return '<button class="nav-item" data-action="navigate" data-view="'+n.id+'" title="'+esc(n.name)+'" aria-label="'+esc(n.name)+'"'+(active?' aria-current="page"':'')+'>'+icon(n.icon)+'<span>'+n.name+'</span>'+(n.id==='notes'?'<span class="nav-count">'+state.notes.length+'</span>':'')+'</button>';}).join('');
     document.getElementById('mobile-nav').innerHTML=navItems.map(function(n){var active=ui.view===n.id||(ui.view==='subject'&&n.id==='subjects');return '<button data-action="navigate" data-view="'+n.id+'"'+(active?' aria-current="page"':'')+'>'+icon(n.icon)+'<span>'+n.name+'</span></button>';}).join('');
-    document.getElementById('sidebar-subjects').innerHTML=activeSubjects().map(function(s){return '<button class="side-subject'+(ui.view==='subject'&&ui.subjectId===s.id?' active':'')+'" data-action="open-subject" data-id="'+esc(s.id)+'" style="--subject-color:'+s.color+'"><span class="subject-dot"></span><span>'+esc(s.name)+'</span></button>';}).join('');
+    const subjectList=document.getElementById('sidebar-subjects');
+    const scrollTop=subjectList.scrollTop;
+    subjectList.innerHTML=activeSubjects().map(function(s){return '<button class="side-subject'+(ui.view==='subject'&&ui.subjectId===s.id?' active':'')+'" data-action="open-subject" data-id="'+esc(s.id)+'" title="'+esc(s.name)+'" aria-label="'+esc(s.name)+'" style="--subject-color:'+s.color+'"><span class="subject-dot"></span><span>'+esc(s.name)+'</span></button>';}).join('');
+    subjectList.scrollTop=scrollTop;
     document.getElementById('topbar-section').textContent=ui.view==='subject'?subjectName(ui.subjectId):(navItems.find(function(n){return n.id===ui.view;})||navItems[0]).name;
   }
   function render(){
@@ -1004,9 +1007,65 @@ const LEGACY='lad-theory-personal-v1';
   function finishCalendarSave(){
     persist();closeModal();render();
   }
+  const sidebarPopover=document.getElementById('sidebar-popover');
+  const sidebarToggle=document.querySelector('.sidebar-toggle');
+  let sidebarAnchor=null;
+  function setSidebar(collapsed){
+    document.documentElement.classList.toggle('sidebar-collapsed',collapsed);
+    sidebarToggle.setAttribute('aria-expanded',String(!collapsed));
+    sidebarToggle.title=collapsed?'Развернуть панель':'Свернуть панель';
+    sidebarToggle.setAttribute('aria-label',sidebarToggle.title);
+  }
+  try{setSidebar(localStorage.getItem('lad-sidebar-collapsed')==='true');}catch{}
+  const syncLabel=text=>({'Подключено к облаку':'Синхронизация активна','Изменения ожидают синхронизации':'Ожидает синхронизации','Ошибка сохранения — повторить':'Ошибка сохранения'})[text]||text;
+  function updateSidebarSync(text){
+    const label=syncLabel(text),trigger=document.querySelector('.sidebar-sync');
+    trigger.title=label;trigger.setAttribute('aria-label',label+' · подробности');
+    trigger.querySelector('[role=status]').textContent=label;
+    const glyph=label==='Сохранено в браузере'?'device':label.includes('Ошибка')?'sync-error':label==='Офлайн'?'device':label.startsWith('Сохранение')||label.startsWith('Ожидает')||label.startsWith('Подключение')?'sync':'cloud';
+    trigger.querySelector('use').setAttribute('href','#i-'+glyph);
+    const status=sidebarPopover.querySelector('[data-sync-status]');if(status)status.textContent=label;
+    const retry=sidebarPopover.querySelector('[data-action=retry]');if(retry)retry.hidden=!cloudInfo.failed;
+    const last=sidebarPopover.querySelector('[data-sync-last]');if(last)last.textContent=cloudInfo.lastSaved?.toLocaleString('ru-RU')||'Нет подтверждённых записей';
+    const pending=sidebarPopover.querySelector('[data-sync-pending]');if(pending)pending.textContent=cloudInfo.pending?'Есть':'Нет';
+  }
+  sidebarPopover.addEventListener('toggle',()=>{if(!sidebarPopover.matches(':popover-open'))sidebarAnchor?.setAttribute('aria-expanded','false');});
+  function showSidebarPopover(anchor,profile){
+    if(sidebarPopover.matches(':popover-open')){
+      sidebarPopover.hidePopover();
+      sidebarAnchor?.setAttribute('aria-expanded','false');
+      if(sidebarAnchor===anchor)return;
+    }
+    sidebarAnchor=anchor;
+    sidebarPopover.style.insetInlineStart=(document.querySelector('.sidebar').getBoundingClientRect().right+8)+'px';
+    sidebarPopover.style.bottom=Math.max(10,innerHeight-anchor.getBoundingClientRect().bottom)+'px';
+    sidebarPopover.innerHTML=profile?[
+      ['Аккаунт и профиль','profile-account','settings'],['Внешний вид','appearance','spark'],
+      ['Данные и синхронизация','profile-data','device'],['Учебные настройки','profile-study','book'],
+      ...(session?[['Выйти из аккаунта','logout','logout']]:[])
+    ].map(([label,action,symbol])=>btn(label,action,'',null,symbol)).join(''):
+      '<strong>Данные и синхронизация</strong><p data-sync-status></p><dl><dt>Режим</dt><dd>'+(session?'Облачный':'Локальный')+'</dd><dt>Подключение</dt><dd>'+(navigator.onLine?'Есть сеть':'Офлайн')+'</dd>'+
+      (session?'<dt>Последняя запись</dt><dd data-sync-last></dd><dt>Ожидающие изменения</dt><dd data-sync-pending></dd>':'')+
+      '</dl>'+btn('Повторить сохранение','retry','compact','hidden')+btn('Настройки данных','profile-data','compact');
+    if(!profile){updateSidebarSync(session?cloudStatus:storageProblem?'Ошибка сохранения':'Сохранено в браузере');
+      if(!session&&!storageProblem)anchor.querySelector('use').setAttribute('href','#i-device');}
+    if(typeof sidebarPopover.showPopover!=='function'){showSettings();return;}
+    sidebarPopover.showPopover();anchor.setAttribute('aria-expanded','true');sidebarPopover.querySelector('button:not([hidden])')?.focus();
+  }
   async function handleClick(event){
     var b=event.target.closest('button[data-action]');if(!b)return;
     var a=b.dataset.action,id=b.dataset.id,sid=b.dataset.subject,date=b.dataset.date;
+    if(a==='toggle-sidebar'){
+      const collapsed=!document.documentElement.classList.contains('sidebar-collapsed');
+      setSidebar(collapsed);try{localStorage.setItem('lad-sidebar-collapsed',String(collapsed));}catch{}return;
+    }
+    if(a==='sidebar-sync'||a==='sidebar-profile'){showSidebarPopover(b,a==='sidebar-profile');return;}
+    if(sidebarPopover.contains(b)&&sidebarPopover.matches(':popover-open')){sidebarPopover.hidePopover();sidebarAnchor.focus();}
+    if(['profile-account','profile-data','profile-study'].includes(a)){
+      showSettings();
+      const section=modalBody.querySelector(a==='profile-data'?'[data-action=export]':a==='profile-study'?'[data-action=grade-scale]':'#settings-name');
+      section?.scrollIntoView({block:'nearest'});if(section?.matches('button'))section.focus({preventScroll:true});return;
+    }
     if(ignoreClick&&b.closest('.calendar-page'))return;
     if(a==='calendar-date'&&!selectionMode&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&b.matches('.month-cell')){
       const chip=event.target.closest('[data-occurrence]');
@@ -1275,7 +1334,7 @@ const LEGACY='lad-theory-personal-v1';
   if(session){
     const updateStatus=(text,info)=>{const banner=document.getElementById('connection-status');banner.hidden=!(info?.failed||!navigator.onLine||info?.pending&&!navigator.onLine);banner.textContent=info?.error||(!navigator.onLine?'Офлайн · изменения ожидают подключения':'');if(info?.failed&&!cloudInfo.failed)notify(info.error||text,'error',{label:'Повторить',run:()=>database?.retry()});cloudStatus=text;if(info)cloudInfo=info;refreshProfileStatus();
       if(draftKey&&text==='Сохранено в облаке'&&!saveTimer&&database&&!database.dirty){try{const raw=localStorage.getItem(draftKey);if(raw){const draft=JSON.parse(raw);const n=state.notes.find(n=>n.id===draft.id);if(n&&comparable(n)===comparable(draft))localStorage.removeItem(draftKey);}}catch{}}
-      document.querySelector('#sidebar-storage-status').textContent=text;document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
+      updateSidebarSync(text);document.querySelector('#top-storage-status').textContent=text;const el=document.querySelector('#save-status');if(el)el.textContent=text;};
     try{document.querySelector('#entry-status').classList.add('loading-state');database=await connect(session,state,()=>{if(!ready)return;
       if(ui.view!=='notes'||ui.preview||!ui.noteId){render();return;}
       const n=state.notes.find(row=>row.id===ui.noteId);
@@ -1302,8 +1361,9 @@ const LEGACY='lad-theory-personal-v1';
       return;
     }
     document.querySelector('#top-storage-mode').textContent='Облачный кабинет';
-    document.querySelector('#sidebar-storage-mode').textContent='Облачный кабинет';
+    document.querySelector('.profile-text small').textContent='Личный аккаунт';
     document.querySelector('.profile-text b').textContent=session.user.displayName||'Мой профиль';
+    document.querySelector('.sidebar .profile').title=document.querySelector('.profile-text b').textContent;
     document.querySelectorAll('.profile .avatar,.top-avatar').forEach(target=>paintAvatar(target,session.user));
   }
   if(session)await restoreDraft();

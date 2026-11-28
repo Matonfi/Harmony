@@ -1,13 +1,32 @@
 const messages=new Map();
 const levels={success:['✓','Готово',4000],error:['!','Ошибка',0],warning:['△','Обратите внимание',8000],info:['i','Информация',4500],loading:['…','Выполняется',0]};
 const waiting=[];
+const mobile=matchMedia('(max-width: 900px)');
+const viewport=window.visualViewport;
+const host=document.getElementById('toast');
+const visible=new Map();
+function shouldDefer(){
+  const keyboard=viewport&&viewport.scale<=1.05&&window.innerHeight-viewport.height>100;
+  return Boolean(keyboard||mobile.matches&&document.querySelector('dialog[open]'));
+}
 function deliver(){
-  const host=document.getElementById('toast');
-  while(host.childElementCount<3&&waiting.length)waiting.shift()();
+  const deferred=shouldDefer();
+  host.hidden=deferred;
+  for(const {pause,resume} of visible.values()){
+    if(deferred)pause();else resume();
+  }
+  if(!deferred){
+    while(host.childElementCount<3&&waiting.length)waiting.shift()();
+  }
   host.classList.toggle('visible',Boolean(host.childElementCount));
 }
+mobile.addEventListener('change',deliver);
+viewport?.addEventListener('resize',deliver);
+const dialogObserver=new MutationObserver(deliver);
+document.querySelectorAll('dialog').forEach(dialog=>dialogObserver.observe(dialog,{attributes:true,attributeFilter:['open']}));
+
 export function notify(text,level='info',action){
-  const host=document.getElementById('toast'),key=level+'|'+text;
+  const key=level+'|'+text;
   if(messages.has(key))return messages.get(key);
   const [icon,title,delay]=levels[level],row=document.createElement('section');
   row.className='notice '+level;row.setAttribute('role',level==='error'?'alert':'status');
@@ -18,15 +37,15 @@ export function notify(text,level='info',action){
   const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;return b;};
   let remaining=delay,started,timer,closing=false;
   function pause(){if(timer){clearTimeout(timer);timer=null;remaining-=performance.now()-started;}}
-  function resume(){if(!delay||timer||closing||row.matches(':hover,:focus-within'))return;started=performance.now();timer=setTimeout(close,Math.max(0,remaining));}
-  function show(){host.append(row);resume();}
+  function resume(){if(host.hidden||!delay||timer||closing||row.matches(':hover,:focus-within'))return;started=performance.now();timer=setTimeout(close,Math.max(0,remaining));}
+  function show(){host.append(row);visible.set(row,{pause,resume});resume();}
   async function close(){
     if(closing)return;closing=true;pause();
     const index=waiting.indexOf(show);if(index>=0)waiting.splice(index,1);
-    const animate=row.isConnected&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&document.documentElement.dataset.motion!=='true';
+    const animate=row.isConnected&&!host.hidden&&!matchMedia('(prefers-reduced-motion:reduce)').matches&&document.documentElement.dataset.motion!=='true';
     if(animate)await row.animate([{opacity:1},{opacity:0,transform:'translateY(5px)'}],150).finished.catch(()=>{});
     const positions=new Map(Array.from(host.children,e=>[e,e.getBoundingClientRect().top]));
-    row.remove();messages.delete(key);deliver();
+    row.remove();visible.delete(row);messages.delete(key);deliver();
     if(animate)for(const [element,top] of positions)if(element.isConnected){
       const delta=top-element.getBoundingClientRect().top;if(delta)element.animate([{transform:'translateY('+delta+'px)'},{transform:'none'}],160);
     }
