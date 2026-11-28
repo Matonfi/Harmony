@@ -68,3 +68,6 @@
 }
 .calendar-week .week-add:active { background: #e4def7; }
 .calendar-week .week-add:focus-visible { outline: 2px solid #7464d2; outline-offset: 2px; }
+
+.calendar-week .extra-lesson { width:100%; margin:0; grid-column:auto }
+.calendar-week .week-plus { background:transparent; border-style:dashed }
