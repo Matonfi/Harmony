@@ -130,7 +130,34 @@
 .note-warning { margin-block: 8px; border-radius: 8px; padding: 10px; background: var(--lavender); color: var(--warning); }
 .note-warning button { margin: 4px; }
 .composer-count { margin-block: 12px 3px; }
-.note-templates { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,192px),1fr)); gap: 8px; margin-bottom: 12px; }
+.note-chooser {display:grid;gap:22px}
+.choice-section h3 {margin:0 0 10px;font-size:1rem;line-height:1.35}
+.choice-section + .choice-section {padding-top:20px;border-top:1px solid var(--line)}
+.choice-grid {display:grid;gap:10px}
+.choice-grid-columns {grid-template-columns:repeat(2,minmax(0,1fr))}
+.choice-card {
+  display:grid;grid-template-columns:32px minmax(0,1fr);align-items:start;gap:10px;
+  min-height:70px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;
+  background:var(--paper);color:var(--ink);text-align:start;font:inherit;cursor:pointer;
+}
+.choice-icon {
+  display:grid;place-items:center;width:32px;height:32px;border-radius:8px;
+  color:var(--text-secondary);background:var(--neutral-bg);
+}
+.choice-icon .icon {width:19px;height:19px}
+.choice-copy strong {display:block;font-size:.94rem;line-height:1.35}
+.choice-copy small {display:block;margin-top:4px;font-size:.83rem;line-height:1.45;color:var(--text-secondary)}
+.choice-card:hover {background:var(--surface-hover);border-color:var(--neutral-border)}
+.choice-card:is(:active,:focus-visible) {background:var(--lavender);border-color:var(--purple)}
+.choice-card:is(:hover,:active,:focus-visible) .choice-icon {color:var(--purple-dark);background:var(--lavender)}
+.choice-card:focus-visible {outline:2px solid var(--focus);outline-offset:2px}
+.choice-hint {display:flex;align-items:flex-start;gap:8px;margin:0;color:var(--text-secondary);font-size:.83rem;line-height:1.5}
+.choice-hint .icon {flex:none;margin-top:2px}
+@media(max-width:500px) {.choice-grid-columns {grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference) {
+ .choice-card,.choice-icon {transition:background-color var(--ease-time),border-color var(--ease-time),color var(--ease-time)}
+}
+
 @media(max-width: 920px) { .notebook-layout { grid-template-columns:minmax(190px,225px) minmax(0,1fr); } }
 @media(max-width: 680px) {
   .notebook-layout { display: block; min-height: auto; }

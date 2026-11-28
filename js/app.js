@@ -643,25 +643,61 @@ const LEGACY='lad-theory-personal-v1';
   function selectSubject(name,selected,free){return '<select name="'+name+'"'+(!free?' required':'')+'>'+subjectOptions(selected,free)+'</select>';}
   function formFooter(label,deleteAction,id){return '<div id="form-error" class="form-error" role="alert" hidden></div><div class="modal-footer">'+(deleteAction?btn('Удалить',deleteAction,'quiet danger delete-action','data-id="'+esc(id)+'"'):'')+btn('Отмена','close-modal')+'<button type="submit" class="button primary">'+label+'</button></div>';}
   function contextSubject(value){return value||((ui.view==='subject'&&subject(ui.subjectId))?ui.subjectId:null);}
+  function choiceCard(action,symbol,title,description,attrs){
+    return '<button type="button" class="choice-card" data-action="'+action+'" '+attrs+'>'+
+      '<span class="choice-icon">'+icon(symbol)+'</span><span class="choice-copy"><strong>'+esc(title)+'</strong>'+
+      '<small>'+esc(description)+'</small></span></button>';
+  }
+  const creationOptions=[
+    ['note','note','Заметка','Конспект или свободная мысль'],
+    ['task','tasks','Домашнее задание','Предмет, срок и результат'],
+    ['grade','grade','Оценка','Результат учебной работы'],
+    ['event','calendar','Занятие','Расписание или разовое событие'],
+    ['subject','book','Предмет','Новая дисциплина в кабинете']
+  ];
+  function creationCards(attrs){
+    return '<div class="choice-grid">'+creationOptions.map(([key,symbol,title,description])=>
+      choiceCard('new-'+key,symbol,title,description,attrs)).join('')+'</div>';
+  }
   function showCreate(){
     const date=ui.view==='today'?agendaDate||todayKey():ui.view==='calendar'?ui.calendarDate:todayKey();
-    const attrs=dateAttrs(date,contextSubject());
-    var options=[['note','note','Заметка','Конспект или свободная мысль'],['task','tasks','Домашнее задание','Предмет, срок и результат'],['grade','grade','Оценка','Добавить результат работы'],['event','calendar','Занятие','Расписание или разовое событие'],['subject','book','Предмет','Новая дисциплина в кабинете']];
-    openModal('Что добавим?','<div class="create-options">'+options.map(function(x){return '<button class="create-option" data-action="new-'+x[0]+'"><span class="create-option-icon">'+icon(x[1])+'</span><span><b>'+x[2]+'</b><small>'+x[3]+'</small></span></button>';}).join('')+'</div>',{size:'sheet'});
+    openModal('Что добавим?',creationCards(dateAttrs(date,contextSubject())),{size:'sheet'});
   }
   function offerNote(subjectId,date){
-    openModal('Новая заметка','<p class="modal-lead">Один редактор для текста и нотных примеров.</p><div class="note-templates">'+
-      Object.entries(templates).map(([key,value])=>btn(esc(value[0]),'note-template',key==='blank'||key==='score'?'primary':'',
-        dateAttrs(date||todayKey(),contextSubject(subjectId))+' data-template="'+key+'"',key==='score'?'music':'note')).join('')+
-      '</div><p class="meta">Перед редактированием старых заметок можно скачать резервную копию. Если «Лад» открыт в других вкладках, обновите их.</p>'+
-      btn('Скачать резервную копию','export','compact'),{size:'wide'});
+    const attrs=dateAttrs(date||todayKey(),contextSubject(subjectId));
+    const groups=[
+      ['note-start','Создать с нуля',[
+        ['blank','note','Свободный текст, форматирование и учебные записи'],
+        ['score','music','Нотный стан, аккорды и музыкальные примеры']
+      ]],
+      ['note-study','Учебные шаблоны',[
+        ['lecture','book','Тема, определения и выводы'],
+        ['analysis','analysis','Форма, тематический материал и выводы'],
+        ['harmony','harmony','Тональный план, функции и каденции'],
+        ['practice','tasks','Цель, ход работы и результат'],
+        ['questions','question','Вопросы и ответы преподавателя']
+      ]]
+    ];
+    const cards=groups.map(([id,label,items])=>'<section class="choice-section" aria-labelledby="'+id+'">'+
+      '<h3 id="'+id+'">'+label+'</h3><div class="choice-grid choice-grid-columns">'+
+      items.map(([key,symbol,description])=>choiceCard('note-template',symbol,templates[key][0],description,attrs+' data-template="'+key+'"')).join('')+
+      '</div></section>').join('');
+    openModal('Новая заметка','<div class="note-chooser">'+cards+
+      '<p class="choice-hint">'+icon('info','sm')+'<span>Текстовые и нотные блоки можно сочетать в любой заметке.</span></p></div>',{size:'wide'});
   }
   function newNote(subjectId,date,template,copy){
-    closeModal();flush();
+    flush();
     const now=new Date().toISOString();
     const n={id:uid('note'),subjectId:contextSubject(subjectId),title:template==='blank'?'Новая заметка':templates[template]?.[0]||'Новая заметка',
       body:encodeBody(blocksFor(template)),pinned:false,tag:template==='questions'?'question':'lecture',date:date||todayKey(),createdAt:now,updatedAt:now,...copy};
-    state.notes.unshift(n);persist();ui.view='notes';ui.noteId=n.id;ui.preview=false;ui.noteFilter='all';ui.noteQuery='';ui.noteSubject='all';render();window.scrollTo(0,0);
+    state.notes.unshift(n);
+    if(!persist()){
+      state.notes=state.notes.filter(note=>note!==n);
+      return;
+    }
+    modalReturnFocus=null;
+    closeModal();
+    ui.view='notes';ui.noteId=n.id;ui.preview=false;ui.noteFilter='all';ui.noteQuery='';ui.noteSubject='all';render();window.scrollTo(0,0);
     const title=document.getElementById('note-title');title?.focus();title?.select();
   }
   function showSubjectForm(id){
@@ -1164,17 +1200,26 @@ const LEGACY='lad-theory-personal-v1';
     if(a==='open-note-list'){if(!await mayLeaveNote())return;flush();ui.noteId=id;ui.preview=true;render();return;}
     if(a==='subject-tab'){flush();ui.subjectTab=b.dataset.tab;render();return;}
     if(a==='day-create'){
-      const attrs=dateAttrs(date,'');
-      openModal('Создать · '+dateLabel(date),'<div class="day-create-menu">'+[
-        ['Заметка','new-note','note'],['Домашнее задание','new-task','tasks'],['Оценка','new-grade','grade'],
-        ['Доп. занятие','new-event','calendar'],['Предмет','new-subject','book']
-      ].map(([label,action,symbol])=>btn(label,action,'',attrs,symbol)).join('')+'</div>');return;
+      openModal('Создать · '+dateLabel(date),creationCards(dateAttrs(date,'')),{size:'sheet'});
+      return;
     }
     if(a==='create'){showCreate();return;}
     if(a==='new-subject'){showSubjectForm();return;}
     if(a==='edit-subject'){showSubjectForm(id);return;}
     if(a==='new-note'){offerNote(sid,date);return;}
-    if(a==='note-template'){if(!await mayLeaveNote())return;newNote(sid,date,b.dataset.template);return;}
+    if(a==='note-template'){
+      const chooser=b.closest('.note-chooser');
+      if(!modal.open||!chooser||chooser.hasAttribute('aria-busy'))return;
+      chooser.setAttribute('aria-busy','true');
+      try{
+        if(await mayLeaveNote()&&modal.open&&chooser.isConnected)newNote(sid,date,b.dataset.template);
+      }catch{
+        notify('Не удалось создать заметку. Повторите попытку.','error');
+      }finally{
+        chooser.removeAttribute('aria-busy');
+      }
+      return;
+    }
     if(a==='new-task'){showTaskForm(null,sid,date);return;}
     if(a==='edit-task'){showTaskForm(id);return;}
     if(a==='new-grade'){showGradeForm(null,sid,date);return;}
