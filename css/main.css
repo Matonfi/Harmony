@@ -41,3 +41,30 @@
       .day-schedule .section-heading h2{text-transform:capitalize}
       .editor-top{row-gap:10px}
     }
+
+.calendar-week .week-day-events:empty { display: none; }
+.calendar-week .week-add {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 4px;
+  border: 1px solid #dcd6f1;
+  border-radius: 10px;
+  background: #f6f4fc;
+  color: #5948a1;
+  font: inherit;
+  font-size: .8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.week-add .icon { flex: none; width: 15px; height: 15px; }
+.week-add span { min-width: 0; overflow-wrap: anywhere; }
+@media (hover: hover) {
+  .calendar-week .week-add:hover { background: #ede9fa; border-color: #a99ad9; }
+}
+.calendar-week .week-add:active { background: #e4def7; }
+.calendar-week .week-add:focus-visible { outline: 2px solid #7464d2; outline-offset: 2px; }
